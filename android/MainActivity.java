@@ -155,6 +155,9 @@ public final class MainActivity extends Activity {
                 });
             }
             @JavascriptInterface public boolean isNight(){return nightMode(getResources().getConfiguration());}
+            @JavascriptInterface public void keepAwake(boolean enabled){
+                runOnUiThread(()->web.setKeepScreenOn(enabled));
+            }
             @JavascriptInterface public void theme(boolean dark){
                 runOnUiThread(()->{
                     int bg=dark?0xff101b1a:0xfff6f7f2;

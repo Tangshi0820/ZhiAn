@@ -6,7 +6,7 @@
 
 例如要改「学习 → 专注记录」的筛选，先读 `web/learning.js` 中的 `learn()` 和 `journal()`，再查找 `logSource`、`logPeriod` 以及对应的 `act` 处理函数。要改时长怎样入账，继续看 `web/app.js` 的 `startTimer()`、`elapsed()`、`logEdit()` 和 `act.finish`。对照 `tests/v5.py` 里暂停、重新加载和筛选的断言。
 
-1. `web/index.html` 给出页面容器、底栏、弹层和输入控件，按顺序加载九个脚本。它们共享同一全局作用域。最后由 `study.js` 末尾调用 `start()`。
+1. `web/index.html` 给出页面容器、底栏、弹层和输入控件，按顺序加载十个脚本。它们共享同一全局作用域。最后由 `study.js` 末尾调用 `start()`。
 2. `start()` 打开本机数据库，读取主状态 `S`、图片、壁纸和草稿，再调用 `render()`。当前页面由 `page` 表示。底栏顺序在 `web/content.js` 的 `tabs`。
 3. `b()` 等辅助函数输出带 `data-a`、`data-v` 的按钮。事件委托按动作名调用 `act` 中的函数。添加按钮时同时登记处理函数，用户输入在进入 HTML 前经 `E()` 转义。
 4. 导航走 `go()` 和 `goBack()`，弹层走 `modal()` 和关闭逻辑。注意记录来源页、滚动位置和筛选条件。验证系统返回、弹层返回和重复点底栏。
@@ -18,9 +18,10 @@
 | --- | --- |
 | `web/content.js` | 初始目录、入门计划、导航、`blank()` 默认值、`migrate()` 迁移旧空间 |
 | `web/app.js` | 主状态、路由、表单、首页、计划、知识库、计时入账、考试、导出恢复。常用定位点有 `home`、`taskEdit`、`noteEdit`、`valid` |
-| `web/learning.js` | 学习页、计时盘、专注记录 |
+| `web/learning.js` | 学习页、计时盘、专注记录、全屏专注与背景 |
 | `web/study.js` | 批量整理、回收站、分享收件、学习时间安排、外部练习、兼容旧字段 |
-| `web/memory.js` | 两级目录选择器、计划月历、问答列表、排序筛选与长按标记 |
+| `web/controls.js` | 三级路径、直属笔记整理、目录长按、通用选择面板 |
+| `web/memory.js` | 计划月历、问答列表、排序筛选与长按标记 |
 | `web/word.js` | 正文标记、OOXML 生成、解析、导入预览和事务写入。使用随包提供的 fflate 0.8.4 UMD 版 |
 | `web/appearance.js`、`web/style.css` | 配色、渐变点位、壁纸、明暗模式、安全区和屏幕适配 |
 | `web/icons.js`、`web/*.svg` | 内联图标和插画。替换时同步核对授权及打包清单 |
@@ -57,10 +58,11 @@ python -m pip install playwright python-docx
 python -m playwright install chromium
 python tests/verify.py
 python build.py
-python tests/verify.py build/ZhiAn-v0.6.0-debug.apk
-python tests/word.py build/ZhiAn-v0.6.0-debug.apk
-python tests/v6.py build/ZhiAn-v0.6.0-debug.apk
-python tests/screens.py build/ZhiAn-v0.6.0-debug.apk build/preview.png
+python tests/verify.py build/ZhiAn-v0.7.0-debug.apk
+python tests/word.py build/ZhiAn-v0.7.0-debug.apk
+python tests/v6.py build/ZhiAn-v0.7.0-debug.apk
+python tests/v7.py build/ZhiAn-v0.7.0-debug.apk
+python tests/screens.py build/ZhiAn-v0.7.0-debug.apk build/preview.png
 ```
 
 测试优先查找 PATH 中的 chromium，否则使用 Playwright 的浏览器。若 Linux 缺少浏览器动态库，可按 Playwright 提示安装系统依赖。测试用本地拦截的 example.test 和合成数据。生成的图片放在 `build/screens/` 或命令指定路径。不要使用 Python 的 `-O` 选项，测试依赖 assert。
@@ -71,10 +73,12 @@ python tests/screens.py build/ZhiAn-v0.6.0-debug.apk build/preview.png
 
 `tests/word.py` 用 python-docx 打开应用生成的真实文档，再修改标题、格式和插图并导回。测试生成的 `build/template.docx` 可作模板样本。Word 支持范围和选择导入的规则见[使用手册](USER_GUIDE.md)。
 
+`tests/v7.py` 使用提交 `db78f82` 的原始页面写入旧笔记，再验证 0.7 的目录整理、三级 Word 导入导出、记忆筛选、实时计时、暂停、照片持久化、常亮桥调用和放弃计时。常亮效果需在 Android 上验证。
+
 ### 数据格式
 
 - `notes[].remark` 为可选备注。旧复习字段继续随备份保存，界面和提醒不读取它们。
-- `cards` 按加入顺序存储。title 和 body 分别保存问题及回答，split 表示问题图片数，images 剩余部分属于回答。missed 为未记住标记。卡片与笔记的图片键共用命名空间，恢复时检查编号冲突。
+- `cards` 按加入顺序存储。title 和 body 分别保存问题及回答，split 表示问题图片数，images 剩余部分属于回答。missed 为待巩固标记。卡片与笔记的图片键共用命名空间，恢复时检查编号冲突。
 - Word 段落用固定中文前缀识别。标题附带隐藏的 [ZA:编号]。正文恰好以标记开头时写入 ZALiteral 样式。只有与当前集合匹配的编号才会更新。Android 导出按块传输 Base64，原生端只对 docx 解码，JSON 和 Markdown 继续使用 UTF-8。
 - 修改脚本依赖时同步检查 bundle.py，把依赖与许可一同打包。更新 fflate 时核对上游 npm 包的 umd/index.js 和 LICENSE。
 

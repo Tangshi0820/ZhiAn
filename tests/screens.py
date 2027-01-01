@@ -11,7 +11,7 @@ with sync_playwright() as w:
  body{font-family:system-ui,sans-serif;color:#173d34;background:#e9f0e9;margin:0;padding:34px}
  header{display:flex;align-items:center;justify-content:space-between;margin:0 2px 24px}h1{font-size:24px;margin:0;letter-spacing:1px}small{font-size:14px;color:#48695f}
  main{display:flex;gap:20px}iframe{width:390px;height:846px;border:0;border-radius:26px;box-shadow:0 10px 27px #28423713}
- </style><header><h1>知岸　/　笔记与记忆</h1><small>安卓 0.6.0　·　界面示例，日期与记录均为演示数据</small></header><main>"""+'<iframe src="ui"></iframe>'*3+'</main></html>'
+ </style><header><h1>知岸　/　专注与知识库</h1><small>安卓 0.7.0　·　界面示例，日期与记录均为演示数据</small></header><main>"""+'<iframe src="ui"></iframe>'*3+'</main></html>'
  p.route('https://example.test/**',lambda r:r.fulfill(content_type='text/html; charset=utf-8',body=payload if r.request.url.endswith('ui') else html))
  p.goto('https://example.test/')
  for i,f in enumerate(p.frames[1:]):
@@ -30,7 +30,8 @@ with sync_playwright() as w:
    S.cards=['同比和环比分别比较哪个时期？','如何计算增长率？','已知现期量和增长率，怎么求基期量？'].map((title,i)=>({title,id:'c'+i,images:[],split:0,body:S.notes[0].body,path:'行测/资料分析',missed:i===1}))
    render()
    }""")
-  if i==1:f.evaluate("go('library')")
+  if i==0:f.evaluate("S.timer={start:Date.now(),seconds:732,min:25,title:'资料分析 · 增长率专项'};go('focusRoom')")
+  if i==1:f.evaluate("""S.folders.push(...['增长率','增长量','基期量','现期量','比重','平均数'].map(t=>'行测/资料分析/'+t));S.notes.forEach((n,i)=>n.path=S.folders.at(-1-i%6));act.folder('行测/资料分析')""")
   if i==2:f.evaluate("go('memory');document.querySelector('[data-a=answer]').click()")
  p.wait_for_timeout(450)
  p.screenshot(path=sys.argv[2])

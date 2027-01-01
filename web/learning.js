@@ -75,7 +75,7 @@ function focusView() {
         "</strong><span>目标 " +
         t.min +
         " 分钟</span>" +
-        btn("focus", t.start ? "timer" : "pause", "查看计时", "", "primary")
+        btn("focus", t.start ? "timer" : "pause", "全屏专注", "", "primary")
       : '<strong>自由专注</strong><div class="quickTimes">' +
         list([15, 25, 45], (m) =>
           b("focusLength", m + "", m === focusLength ? "selected" : "", m, m + " 分钟"),
@@ -87,7 +87,8 @@ function focusView() {
       ? '<div class="pair liveControls">' +
         btn("inlinePause", t.start ? "pause" : "play", t.start ? "暂停" : "继续", "", "soft") +
         btn("finish", "check", "结束并记录") +
-        "</div>"
+        "</div>" +
+        b("discard", "放弃本次计时", "wide link abandon")
       : '<div class="row focusCustom"><small>正计时，目标 ' +
         focusLength +
         " 分钟</small>" +
@@ -218,3 +219,75 @@ Object.assign(act, {
     act.pause(true);
   },
 });
+
+let focusPhoto = "";
+const scenes = ["松岚", "暮光", "夜航", "纯黑"];
+function focusRoom() {
+  const t = S.timer,
+    theme =
+      S.focusTheme === "照片" && focusPhoto
+        ? "照片"
+        : scenes.includes(S.focusTheme)
+          ? S.focusTheme
+          : scenes[0];
+  return (
+    '<section id="room" data-theme="' +
+    theme +
+    '">' +
+    '<div class="row">' +
+    iconBtn("back", "chevron-left", "返回", "", "icon") +
+    btn("focusSettings", "palette", "背景", "", "soft") +
+    "</div>" +
+    '<div class="timeDisplay"><div class="sessionState">' +
+    (t.start ? "专注中" : "已暂停") +
+    "</div>" +
+    '<strong data-clock></strong><div class="sessionBar"><i id="sessionProgress"></i></div><h2>' +
+    E(t.title) +
+    "</h2>" +
+    "<p>目标 " +
+    t.min +
+    " 分钟</p></div>" +
+    '<div class="roomActions">' +
+    pair(
+      btn("pause", t.start ? "pause" : "play", t.start ? "暂停" : "继续", "", "soft"),
+      btn("finish", "check", "结束并记录"),
+    ) +
+    b("discard", "放弃本次计时", "wide link") +
+    "</div></section>"
+  );
+}
+act.focusSettings = () => {
+  const current = el("room").dataset.theme;
+  modal(
+    "专注背景",
+    '<div class="sceneGrid">' +
+      list([...scenes, ...(focusPhoto ? ["照片"] : [])], (name, i) =>
+        b("changeScene", name + (current === name ? I("check", 18) : ""), "scene scene" + i, name),
+      ) +
+      "</div>" +
+      btn("uploadScene", "image-plus", focusPhoto ? "更换照片" : "从相册选择", "", "soft wide") +
+      under("专注计时页运行时保持屏幕常亮，暂停或返回后恢复系统设置。"),
+  );
+};
+act.changeScene = (name) => {
+  S.focusTheme = name;
+  commit("已更换专注背景");
+};
+act.uploadScene = () => el("focusPhoto").click();
+el("focusPhoto").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const photo = await compress(file);
+    const tx = db.transaction("state", "readwrite");
+    tx.objectStore("state").put(photo, "focusPhoto");
+    tx.oncomplete = () => {
+      focusPhoto = photo;
+      if (el("room") && $(".sceneGrid")) act.changeScene("照片");
+    };
+    tx.onabort = () => toast("背景保存失败，请检查存储空间");
+  } catch {
+    toast("请使用 25 MB 以内的照片");
+  }
+};

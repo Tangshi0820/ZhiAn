@@ -6,19 +6,6 @@ function upgrade(s) {
   if (s.cards === undefined) s.cards = [];
   return s;
 }
-function tagWords(t) {
-  return String(t || "")
-    .split(/[\s,，#]+/)
-    .filter(Boolean);
-}
-function organizeHeader(n) {
-  return (
-    '<div class="tools">' +
-    (n ? more("batch", "批量整理", "", "list-checks") : "") +
-    iconBtn("note", "plus", "新建笔记", "", "miniAdd") +
-    "</div>"
-  );
-}
 function batch() {
   let ns = matching();
   modal(
@@ -47,18 +34,16 @@ function batch() {
           "</small></span></label>",
       ) +
       "</div>" +
-      directoryFields("", true, "dest") +
-      field("追加标签", "extra", "", "text", 'placeholder="多个标签用空格隔开" maxlength="180"') +
+      directoryFields("", true, "dest", true) +
       '<div class="foot">' +
       iconBtn("binMany", "trash-2", "移到回收站", "", "icon red") +
       '<button type="submit" class="primary">应用到所选笔记</button></div>',
     (v) => {
       const notes = chosenNotes();
       if (!notes.length) return toast("先选择要整理的笔记");
-      if (!v.dest && !v.extra) return toast("请选择目录或标签");
+      if (!v.dest) return toast("请选择目录");
       for (let n of notes) {
         if (v.dest) n.path = v.dest;
-        if (v.extra) n.tags = [...new Set([...tagWords(n.tags), ...tagWords(v.extra)])].join(" ");
       }
       commit("已整理 " + notes.length + " 篇笔记");
     },
@@ -438,7 +423,6 @@ function queryMatch(n) {
     n.title,
     n.body,
     n.remark,
-    n.tags,
     n.path,
     ...[n.body, n.remark || ""].map((s) =>
       inlineParts(
@@ -450,52 +434,10 @@ function queryMatch(n) {
   ]
     .join(" ")
     .toLowerCase();
-  const tags = tagWords(n.tags).map((k) => k.toLowerCase());
   return query
     .toLowerCase()
     .trim()
     .split(/\s+/)
-    .every((q) => (q.startsWith("#") ? tags.includes(q.slice(1)) : text.includes(q)));
+    .every((q) => text.includes(q));
 }
-function related(n) {
-  const keys = new Set(tagWords(n.tags));
-  if (!keys.size) return "";
-  let matches = S.notes
-    .filter((m) => m.id !== n.id)
-    .map((m) => ({ m, count: tagWords(m.tags).filter((k) => keys.has(k)).length }))
-    .filter((a) => a.count > 0)
-    .sort((a, b) => b.count - a.count);
-  return matches.length ? head("同标签笔记") + list(matches.slice(0, 3), (a) => noteRow(a.m)) : "";
-}
-function browseTags() {
-  let counts = new Map();
-  for (const n of S.notes)
-    if (isIn(n.path, branch))
-      for (const k of new Set(tagWords(n.tags))) counts.set(k, 1 + (counts.get(k) || 0));
-  const pairs = [...counts].sort((a, b) => b[1] - a[1]);
-  modal(
-    "按标签查找",
-    pairs.length
-      ? under("选择一个或多个标签，只看同时符合的笔记。") +
-          '<div class="cloud">' +
-          list(pairs, ([k, count]) =>
-            b(
-              "pickTag",
-              "#" + E(k) + " <small>" + count + "</small>",
-              query.split(/\s+/).includes("#" + k) ? "picked" : "",
-              k,
-            ),
-          ) +
-          "</div>" +
-          btn("tagDone", "search", "查看笔记", "", "primary wide")
-      : no("在笔记编辑页填写标签，或用批量整理一次添加。"),
-  );
-}
-act.browseTags = browseTags;
-act.pickTag = (k, node) => node.classList.toggle("picked");
-act.tagDone = () => {
-  query = [...document.querySelectorAll(".cloud .picked")].map((x) => "#" + x.dataset.v).join(" ");
-  filter = "全部";
-  go("library");
-};
 start();

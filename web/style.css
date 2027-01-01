@@ -2425,3 +2425,83 @@ nav button.current i {
 .folders .folder {border:1px solid var(--line);box-shadow:none}
 .folderLocation {display:flex;align-items:center;gap:12px;margin:14px 0;padding:14px;border-radius:16px;background:var(--dim)}
 .folderLocation strong {display:block}
+
+/* Shared picker and navigation */
+#page[data-view="library"], #page[data-view="memory"], #page[data-view="plan"] {padding-bottom:170px}
+#page .add {position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));right:max(20px,calc(50% - 314px));width:54px;height:54px;z-index:4;box-shadow:0 6px 20px #052f3440;border:1px solid #ffffff45}
+#page .add svg {width:25px;height:25px}
+#page[data-view="library"] h1 {display:flex;align-items:center;min-width:0;line-height:1.3}
+#page[data-view="library"] h1 button {margin-left:-10px}
+#page[data-view="library"] header .tools {flex:none}
+.directoryList.panel {padding:0 16px}
+.directoryList .folder {width:100%;border-radius:0;background:transparent;box-shadow:none;gap:12px;padding:14px 0}
+.directoryList .folder+.folder {border-top:1px solid var(--line)}
+.directoryList .folder .grow {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.directoryList .folder .grow small {white-space:nowrap;text-align:right;font-size:12px}
+.directoryList .folder .grow strong {font-size:15px}
+.directoryList .folder>svg {color:var(--muted)}
+.folder {user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.folderHint {text-align:center;margin:18px 0;font-size:12px}
+.pathTrail {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0;color:var(--muted)}
+.pathTrail.ancestry {margin:-7px 0 12px}
+.pathTrail .link {max-width:100%;text-align:left;white-space:normal}
+.directoryField {margin:14px 0}
+.directoryField>small {color:var(--ink);display:block;margin:0 0 7px}
+.optionButton,.pathButton {display:flex;align-items:center;justify-content:space-between;text-align:left;background:var(--dim);border:1px solid var(--line);gap:8px;border-radius:14px;min-height:46px;padding:11px 13px;font-weight:500;width:100%;color:var(--ink);font-size:14px}
+.optionButton {margin-top:6px}
+.pathButton .separator {color:var(--muted);padding:0 3px}
+.pathButton>svg,.optionButton>svg {color:var(--green);flex:none}
+#memoryControls .pathButton {background:var(--panel);box-shadow:var(--shade);border:none}
+.memoryTools .optionButton,.journalFilters .optionButton {width:auto;min-height:36px;margin:0 0 0 auto;font-size:13px;padding:8px 10px;border:none;background:var(--panel)}
+.memoryTools {flex-wrap:wrap}
+body.choosing {overflow:hidden}
+#choices {position:fixed;inset:0;z-index:20;display:flex;align-items:end;justify-content:center;background:#061a235c;backdrop-filter:blur(4px)}
+#choices section {width:min(100%,600px);border-radius:26px 26px 0 0;max-height:calc(95% - var(--safeTop));display:flex;flex-direction:column;background:var(--panel);padding:12px 20px max(22px,env(safe-area-inset-bottom));animation:up .18s ease-out}
+#choices section:before {content:"";width:34px;height:4px;background:var(--line);border-radius:4px;margin:0 auto 10px}
+#choices .icon {background:var(--dim)}
+.choiceList {overflow:auto;overscroll-behavior:contain;margin-top:8px;min-height:0}
+.choice {display:flex;justify-content:space-between;text-align:left;padding:14px;min-height:50px;border-radius:14px;gap:10px;width:100%;margin:2px 0}
+.choice svg {color:var(--muted);flex:none}
+.choice.chosen,.choice:active {background:var(--pale);color:var(--green);font-weight:600}
+.choice.chosen svg {color:inherit}
+.abandon {margin:8px 0;color:var(--muted)}
+/* Standalone desk clock */
+#page[data-view=focusRoom] {max-width:none;margin:0;padding:0}
+#room,.scene0 {background:radial-gradient(ellipse at 78% 4%,#95cdb47a,transparent 54%),linear-gradient(158deg,#347772,#104347 62%,#082831)}
+#room[data-theme="暮光"],.scene1 {background:radial-gradient(ellipse at 18% 2%,#efb278a8,transparent 58%),linear-gradient(156deg,#b66754,#814c64 51%,#292a47)}
+#room[data-theme="夜航"],.scene2 {background:radial-gradient(ellipse at top right,#425983,transparent 64%),linear-gradient(170deg,#233960,#0c1427 82%)}
+#room[data-theme="纯黑"],.scene3 {background:#050505}
+#room {position:fixed;inset:0;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;padding:calc(16px + var(--safeTop)) 22px max(24px,env(safe-area-inset-bottom));color:white;text-align:center;background-size:cover;background-position:center;overflow:auto;z-index:9}
+#room:not([data-theme="照片"]):not([data-theme="纯黑"]):before,#room:not([data-theme="照片"]):not([data-theme="纯黑"]):after {position:absolute;content:"";inset:0;z-index:-1;background:#05172635;clip-path:polygon(0 66%,25% 61%,40% 64%,73% 55%,100% 61%,100% 100%,0 100%)}
+#room:not([data-theme="照片"]):not([data-theme="纯黑"]):after {background:#06172542;clip-path:polygon(0 58%,32% 67%,57% 69%,100% 59%,100% 100%,0 100%)}
+#room .soft,#room .icon {color:white;background:#ffffff1c;border:1px solid #ffffff38}
+#room .primary {background:white;color:#172f38}
+#room .link,#room p,#room h2 {color:inherit}
+#room .link,#room p {opacity:.8;margin-top:12px}
+#room .timeDisplay {padding:24px 0; text-shadow:0 2px 22px #041d2925}
+#room .sessionState {letter-spacing:5px;font-size:14px}
+#room [data-clock] {display:block;font:500 min(24vw,21vh)/1.45 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+#room [data-clock].hours {font-size:min(17vw,18vh)}
+.sessionBar {height:4px;max-width:340px;background:#ffffff36;border-radius:4px;margin:0 auto 30px;overflow:hidden;width:79%}
+.sessionBar i {display:block;background:white;height:100%}
+#room h2 {font-size:18px;font-weight:500}
+.roomActions {width:min(420px,100%);margin:0 auto}
+.roomActions .pair button {border-radius:26px;min-height:50px}
+.sceneGrid {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.scene {color:white;height:88px;border-radius:18px;gap:10px;letter-spacing:2px}
+.scene4 {background:var(--green)}
+@media (orientation:landscape) and (max-height:520px){
+ #room {padding:calc(8px + var(--safeTop)) 20px 6px}
+ #room .timeDisplay {padding:3px 0}
+ #room [data-clock] {font-size:25vh;line-height:1.1}
+ #room .sessionBar {margin:10px auto}
+ #room p,#room .sessionState {display:none}
+ #room .roomActions {display:flex;align-items:center;justify-content:center;gap:14px}
+ #room .roomActions .pair {flex:1}
+ #room .roomActions .wide {width:auto;margin:0}
+}
+#room h2 {justify-content:center;max-width:90%;margin:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#room [data-clock].hours {font-size:min(16vw,19vh)}
+.dial strong.hours {font-size:clamp(15px,4.7vw,21px)}
+#choices .icon:focus {outline:none}
+#choices .icon:focus-visible {outline:2px solid var(--green)}

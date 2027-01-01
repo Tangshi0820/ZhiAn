@@ -2,7 +2,7 @@
 
 **只开发或跑测试**时，拉取代码后用 `python3 build.py` 即可。本机产生的测试签名仅适合模拟器或备用设备。测试签名和原版包名相同，签名不同，无法与原版并存或覆盖安装。
 
-**给已经安装知岸 0.5.0 的手机更新**时，需要保留原包名、原签名身份和递增的 versionCode。原始签名私钥不能从公开证书、APK 或 Git 仓库中恢复。
+**给已经安装知岸 0.5.0 或 0.6.0 的手机更新**时，需要保留原包名、原签名身份和递增的 versionCode。原始签名私钥不能从公开证书、APK 或 Git 仓库中恢复。
 
 ## 离开旧电脑前
 
@@ -21,7 +21,7 @@
 
 先按 [README](../README.md) 配好环境，跑完测试。将两个签名文件放入仓库外、只有本人能读取的目录。`ZHIAN_SIGN_DIR` 指向目录，不填口令内容。
 
-发布新版本时，更新 `android/AndroidManifest.xml` 中的 versionCode 和 versionName。本版使用 6 和 0.6.0。同步修改 `web/app.js` 的两处显示版本、`tests/screens.py` 的图注、README 与使用说明。不要把这个版本号写进数据结构的 version。
+发布新版本时，更新 `android/AndroidManifest.xml` 中的 versionCode 和 versionName。本版使用 7 和 0.7.0。同步修改 `web/app.js` 的两处显示版本、`tests/screens.py` 的图注、README 与使用说明。不要把这个版本号写进数据结构的 version。
 
 ### Linux / macOS
 
@@ -39,11 +39,11 @@ keytool -list -keystore "$env:ZHIAN_SIGN_DIR\local.p12" -storepass:file "$env:ZH
 py -3 build.py --release
 ```
 
-脚本会在签名前核对证书。如果文件缺失、口令错误或证书不匹配会停止，不会自动产生替代发布密钥。仅在构建命令成功且终端打印了本次产物路径时使用该文件。以 0.6.0 为例，输出为 `build/ZhiAn-v0.6.0-release.apk`。
+脚本会在签名前核对证书。如果文件缺失、口令错误或证书不匹配会停止，不会自动产生替代发布密钥。仅在构建命令成功且终端打印了本次产物路径时使用该文件。以 0.7.0 为例，输出为 `build/ZhiAn-v0.7.0-release.apk`。
 
 ## 安装前检查
 
 - 确认真机仍是 `cn.zhian.study`、证书一致、版本号递增，手机数据已备份。签名校验使用 Android SDK 的 `apksigner verify --print-certs 文件路径`。
-- 首先在备用设备用测试内容验证覆盖升级。原包已安装时，可在确认 adb 已连接正确设备后执行 `adb install -r build/ZhiAn-v0.6.0-release.apk`。请按实际文件名更改命令。
+- 首先在备用设备用测试内容验证覆盖升级。原包已安装时，可在确认 adb 已连接正确设备后执行 `adb install -r build/ZhiAn-v0.7.0-release.apk`。请按实际文件名更改命令。
 - 检查笔记图片、计时、主题、旧记录和回收站是否保留，再实测系统返回键、状态栏、分享、导入导出、提醒和桌面小组件。
 - 若旧签名确实丢失，保留旧安装与数据。先验证完整备份能在独立设备上恢复，再决定如何迁移。不要为了解决签名冲突先卸载或清数据。

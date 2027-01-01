@@ -1,40 +1,7 @@
 "use strict";
-function directoryFields(path, all = false, name = "path") {
-  const root = path.split("/")[0];
-  return (
-    '<div class="pair directories"><label>一级目录<select id="rootFolder">' +
-    opts(
-      [
-        ...(all ? [["", name === "dest" ? "保留当前目录" : "全部目录"]] : []),
-        ...S.folders.filter((p) => !parentOf(p)),
-      ],
-      root,
-    ) +
-    "</select></label>" +
-    select("二级目录", name, childrenOf(root, all), path) +
-    "</div>"
-  );
-}
-function childrenOf(root, all) {
-  return [
-    [root, all ? "全部" : "直接存入一级"],
-    ...sortedFolders()
-      .filter((p) => root && p.startsWith(root + "/"))
-      .map((p) => [p, p.slice(root.length + 1).replaceAll("/", " › ")]),
-  ];
-}
-document.addEventListener("change", ({ target: f }) => {
-  if (f.id === "rootFolder") {
-    const path = f.closest(".directories").querySelector("[name=path],[name=dest]");
-    path.innerHTML = opts(childrenOf(f.value, !!f.closest("#memoryControls")), f.value);
-    if (f.form) {
-      f.form.dataset.dirty = "1";
-      draftLater();
-    }
-  }
-  if (f.closest("#memoryControls")) {
-    if (f.id === "order") memOrder = f.value;
-    memPath = $("#memoryControls [name=path]").value;
+document.addEventListener("change", (e) => {
+  if (e.target.id === "order") {
+    memOrder = e.target.value;
     resetDeck();
   }
 });
@@ -118,11 +85,11 @@ function memory() {
     directoryFields(memPath, true) +
     '<div class="memoryTools">' +
     b("missedOnly", "全部 " + group.length, missedOnly ? "" : "active", "all") +
-    b("missedOnly", "没背住 " + count, missedOnly ? "active" : "", "missed") +
+    b("missedOnly", "待巩固 " + count, missedOnly ? "active" : "", "missed") +
     '<select id="order" aria-label="排序">' +
     opts(["最新导入", "最早导入", "随机打乱"], memOrder) +
     "</select></div></div>" +
-    '<div class="row"><small>长按卡片标记没背住</small>' +
+    '<div class="row"><small>长按卡片加入「待巩固」</small>' +
     (memOrder === "随机打乱" ? more("reshuffle", "重新打乱") : "") +
     "</div>" +
     (cards.length
@@ -137,7 +104,7 @@ function memory() {
             "</div>" +
             rich({ body: c.title, images: c.images.slice(0, c.split) }) +
             '<div class="answer" hidden></div><div class="row">' +
-            b("markCard", c.missed ? "已记住，移出" : "没背住", c.missed ? "link" : "soft", c.id) +
+            b("markCard", c.missed ? "已掌握，移出" : "待巩固", c.missed ? "link" : "soft", c.id) +
             b("answer", "展开答案", "primary", c.id) +
             "</div></section>",
         ) + (cards.length > cardLimit ? b("moreCards", "再看 40 张", "wide soft") : "")
@@ -192,7 +159,7 @@ Object.assign(act, {
     c.missed = !c.missed;
     save();
     render();
-    toast(c.missed ? "已加入「没背住」" : "已移出「没背住」");
+    toast(c.missed ? "已加入「待巩固」" : "已移出「待巩固」");
   },
 });
 let hold, holdX, holdY;

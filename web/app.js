@@ -128,6 +128,7 @@ const read = (k) =>
   });
 const imageMeta = ({ images, ...x }) => ({ ...x, picCount: images.length });
 function save(pics = [], drop = [], replace = false, state = S, writeSkin = false) {
+  organizeLeaves(state);
   const tx = db.transaction("state", "readwrite"),
     store = tx.objectStore("state");
   if (replace || (el("body") && (pics.length || drop.length))) {
@@ -137,7 +138,8 @@ function save(pics = [], drop = [], replace = false, state = S, writeSkin = fals
   if (replace) store.delete(IDBKeyRange.bound("pic:", "pic;"));
   for (let id of drop) store.delete("pic:" + id);
   for (let n of pics) store.put(n.images, "pic:" + n.id);
-  const { wallpaper, ...lean } = state;
+  const { wallpaper, focusPhoto: savedPhoto, ...lean } = state;
+  if (replace) store.put(savedPhoto || "", "focusPhoto");
   if (writeSkin || replace) store.put(wallpaper || "", "wallpaper");
   store.put(
     {
@@ -178,6 +180,8 @@ async function start() {
       );
     }
     S.wallpaper = (await read("wallpaper")) || "";
+    focusPhoto = (await read("focusPhoto")) || "";
+    if (organizeLeaves(S)) save();
     const draft = await read("draft");
     render();
     loaded = true;
@@ -227,6 +231,7 @@ function modal(t, content, submit = null, back = null) {
     iconBtn("dismiss", "x", "关闭") +
     "</div>" +
     (submit ? '<form id="editor">' + content + "</form>" : content);
+  enhanceSelects(el("sheet"));
   el("sheet").scrollTop = 0;
 }
 function dismiss() {
@@ -309,6 +314,10 @@ function go(p, node) {
   else window.scrollTo(0, 0);
 }
 function goBack() {
+  if (!el("choices").hidden) {
+    act.closeChoices();
+    return true;
+  }
   if (custom) {
     if (custom.full) act.fullSkin();
     else act.cancelSkin();
@@ -368,6 +377,9 @@ Object.assign(act, {
   },
 });
 function render() {
+  if (page === "focusRoom" && !S.timer) return goBack();
+  api?.keepAwake?.(page === "focusRoom" && !!S.timer?.start);
+
   appearance();
   el("page").dataset.view = page;
   $("nav").innerHTML = list(Object.entries(tabs), ([p, [t, i]]) =>
@@ -378,7 +390,10 @@ function render() {
       p,
     ),
   );
-  el("page").innerHTML = { home, plan, library, learn, memory, me, stats, exam, backup }[page]();
+  el("page").innerHTML = { home, plan, library, learn, focusRoom, memory, me, stats, exam, backup }[page]();
+  enhanceSelects(el("page"));
+  if (page === "focusRoom" && S.focusTheme === "照片" && focusPhoto)
+    el("room").style.backgroundImage = 'linear-gradient(#06111c75,#06111cb0),url("' + focusPhoto + '")';
   $("nav").hidden = !tabs[page];
   $("nav .current")?.setAttribute("aria-current", "page");
   tick();
@@ -552,7 +567,7 @@ function home() {
     panel(
       S.notes.length
         ? list(S.notes.slice(0, 3), noteRow)
-        : row("note", "notebook-pen", "写下第一条笔记", "可附截图、添加备注和标签"),
+        : row("note", "notebook-pen", "写下第一条笔记", "可附截图和备注"),
     )
   );
 }
@@ -837,67 +852,77 @@ const matching = () =>
     .filter((n) => isIn(n.path, branch) && (filter === "全部" || n.star) && queryMatch(n))
     .sort((a, b) => Number(!!b.pin) - Number(!!a.pin));
 function results() {
-  const folders = S.folders.filter((p) => parentOf(p) === branch);
-  const show = !query && filter === "全部";
-  let ns = matching();
+  const folders = children(branch),
+    depth = depthOf(branch);
+  const filtered = query.trim() || filter === "收藏";
+  const ns = matching();
+  if (!filtered && folders.length) {
+    const header = head(
+      levels[depth] || "要点",
+      depth < 3 ? more("folderNew", "新建" + levels[depth], "", "plus") : "",
+    );
+    return (
+      header +
+      '<div class="' +
+      (branch ? "directoryList panel" : "folders") +
+      '">' +
+      list(folders, (p) => {
+        const sub = children(p).length;
+        const total = ns.filter((n) => isIn(n.path, p)).length;
+        const symbol = branch
+          ? depth === 1
+            ? "folder"
+            : "file-text"
+          : {
+              行测: "chart-column",
+              申论: "notebook-pen",
+              事业单位: "briefcase-business",
+              时政积累: "book-text",
+              面试: "messages-square",
+              错题总结: "clipboard-check",
+              资源收藏: "bookmark",
+              收集箱: "inbox",
+              个人心得: "lightbulb",
+            }[p] || "folder";
+        return b(
+          "folder",
+          '<i class="tile c' +
+            tone(p) +
+            '">' +
+            I(symbol, 19) +
+            '</i><span class="grow"><strong>' +
+            E(p.split("/").pop()) +
+            "</strong><small>" +
+            (sub ? sub + " 个" + (levels[depth + 1] || "要点") + " · " : "") +
+            total +
+            " 篇</small></span>" +
+            (branch ? I("chevron-right", 16) : ""),
+          "folder",
+          p,
+        );
+      }) +
+      '</div><p class="folderHint">长按目录可重命名或删除</p>'
+    );
+  }
   return (
-    (show
-      ? (folders.length || !parentOf(branch)
-          ? head(
-              parentOf(branch) ? "原有子目录" : branch ? "二级目录" : "一级目录",
-              parentOf(branch) ? "" : more("folderNew", "新建", "", "plus"),
-            )
-          : "") +
-        '<div class="folders">' +
-        list(folders, (p) =>
-          b(
-            "folder",
-            '<i class="tile c' +
-              tone(p) +
-              '">' +
-              I(
-                {
-                  行测: "chart-column",
-                  申论: "notebook-pen",
-                  事业单位: "briefcase-business",
-                  时政积累: "book-text",
-                  面试: "messages-square",
-                  错题总结: "clipboard-check",
-                  资源收藏: "bookmark",
-                  收集箱: "inbox",
-                  个人心得: "lightbulb",
-                }[p] || "folder",
-                19,
-              ) +
-              '</i><span class="grow"><strong>' +
-              E(p.split("/").pop()) +
-              "</strong><small>" +
-              S.notes.filter((n) => isIn(n.path, p)).length +
-              " 篇</small></span>",
-            "folder",
-            p,
-          ),
-        ) +
-        "</div>"
-      : "") +
     head(
-      (branch ? "目录笔记" : "全部笔记") + " <small>" + ns.length + "</small>",
-      organizeHeader(ns.length),
+      (query ? "搜索结果" : filter === "收藏" ? "我的收藏" : "笔记") + " <small>" + ns.length + "</small>",
+      '<div class="tools">' +
+        (ns.length ? more("batch", "批量整理", "", "list-checks") : "") +
+        (!filtered && depth < 3 ? more("folderNew", "新建" + levels[depth], "", "plus") : "") +
+        "</div>",
     ) +
     panel(
-      ns.length
-        ? list(ns, noteRow)
-        : no(
-            query || filter !== "全部" ? "没有找到匹配的笔记" : "把课程重点、截图或容易忘的步骤记下来",
-            btn("note", "pen-line", "写笔记", "", "soft"),
-          ),
+      ns.length ? list(ns, noteRow) : no(filtered ? "没有找到匹配的笔记" : "点右下角的 ＋ 写下第一篇笔记"),
     )
   );
 }
 function library() {
+  const parent = parentOf(branch);
   return (
     title(
-      "知识库",
+      (branch ? iconBtn("folder", "chevron-left", "上一级", parent) : "") +
+        E(branch.split("/").pop() || "知识库"),
       '<div class="tools">' +
         btn("wordMenu", "download", "Word", "", "link") +
         iconBtn(
@@ -907,67 +932,79 @@ function library() {
           filter === "收藏" ? "全部" : "收藏",
           "icon " + (filter === "收藏" ? "on" : ""),
         ) +
-        iconBtn("note", "plus", "新建笔记", "", "add") +
         "</div>",
     ) +
+    (parent
+      ? '<div class="pathTrail ancestry">' +
+        b("folder", "知识库", "link") +
+        I("chevron-right", 13) +
+        list(
+          parent.split("/"),
+          (s, i) =>
+            b(
+              "folder",
+              E(s),
+              "link",
+              parent
+                .split("/")
+                .slice(0, i + 1)
+                .join("/"),
+            ) + I("chevron-right", 13),
+        ) +
+        "<small>" +
+        E(branch.split("/").pop()) +
+        "</small></div>"
+      : "") +
     '<div class="search">' +
     I("search") +
     '<input type="search" id="search" value="' +
     E(query) +
-    '" placeholder="搜索标题、正文、备注">' +
-    iconBtn("browseTags", "tags", "按标签筛选") +
-    "</div>" +
-    (branch
-      ? '<div class="row crumb">' +
-        iconBtn("folder", "chevron-left", "上一级", parentOf(branch)) +
-        b("folder", "全部", "link") +
-        '<strong class="grow">' +
-        E(branch.replaceAll("/", " › ")) +
-        "</strong>" +
-        (branch !== "收集箱" ? btn("folderEdit", "pen-line", "重命名", "", "link") : "") +
-        "</div>"
-      : "") +
-    (filter === "收藏" ? b("filter", "我的收藏 ×", "soft", "全部") : "") +
+    '" placeholder="搜索标题、正文、备注"></div>' +
     '<div id="results">' +
     results() +
-    "</div>"
+    "</div>" +
+    iconBtn("note", "plus", "新建笔记", "", "add")
   );
 }
-function folderForm(edit) {
-  let base = edit ? parentOf(branch) : branch;
+function folderForm(target = "") {
+  const edit = !!target,
+    base = edit ? parentOf(target) : branch;
+  if (!edit && depthOf(base) >= 3) return;
+  const kind = levels[depthOf(base)] || "要点";
+  const hasDirect = !edit && S.notes.some((n) => n.path === base);
   modal(
-    edit ? "重命名目录" : base ? "新建二级目录" : "新建一级目录",
+    (edit ? "重命名" : "新建") + kind,
     '<div class="folderLocation"><i class="tile c0">' +
       I("folder") +
       "</i><span><small>所在位置</small><strong>" +
-      E(base.replaceAll("/", " › ") || "知识库") +
+      pathText(base || "知识库") +
       "</strong></span></div>" +
-      field("目录名称", "title", edit ? branch.split("/").pop() : "", "text", 'required maxlength="30"') +
+      field(kind + "名称", "title", edit ? target.split("/").pop() : "", "text", 'required maxlength="60"') +
+      (hasDirect ? under("创建后，原有笔记会归入「综合」，可再批量移动。") : "") +
       '<div class="foot">' +
-      (edit ? btn("folderDelete", "trash-2", "删除目录", "", "red soft") : "") +
+      (edit ? btn("folderDelete", "trash-2", "删除" + kind, target, "red soft") : "") +
       '<button type="submit" class="primary">' +
-      (edit ? "保存名称" : "创建目录") +
+      (edit ? "保存名称" : "创建" + kind) +
       "</button></div>",
     (v) => {
       const name = (base ? base + "/" : "") + v.title;
-      if (
-        v.title.includes("/") ||
-        v.title.includes("\\") ||
-        (S.folders.includes(name) && (!edit || name !== branch))
-      )
+      if (/[\\/]/.test(v.title) || (S.folders.includes(name) && name !== target))
         return toast("名称重复或含路径分隔符");
-      if (edit) moveFolder(name);
-      else S.folders.push(name);
-      branch = name;
+      if (edit) moveFolder(target, name);
+      else {
+        S.folders.push(name);
+        branch = name;
+      }
       commit();
     },
   );
 }
-function moveFolder(dest) {
-  let rep = (p) => (isIn(p, branch) ? (dest ? dest + p.slice(branch.length) : "收集箱") : p);
+function moveFolder(target, dest) {
+  const rep = (p) => (isIn(p, target) ? (dest ? dest + p.slice(target.length) : "收集箱") : p);
   if (memPath) memPath = rep(memPath);
-  S.folders = dest ? S.folders.map(rep) : S.folders.filter((p) => !isIn(p, branch));
-  for (let o of [...S.notes, ...S.trash, ...S.cards, ...S.tasks, ...S.logs, ...(S.timer ? [S.timer] : [])])
+  if (isIn(branch, target)) branch = dest ? rep(branch) : parentOf(target);
+  S.folders = dest ? S.folders.map(rep) : S.folders.filter((p) => !isIn(p, target));
+  for (const o of [...S.notes, ...S.trash, ...S.cards, ...S.tasks, ...S.logs, ...(S.timer ? [S.timer] : [])])
     o.path = rep(o.path || "收集箱");
 }
 const linkify = (s) =>
@@ -1004,16 +1041,9 @@ function card(id) {
       E(n.title) +
       "</h3>" +
       under(n.date) +
-      list(
-        String(n.tags || "")
-          .split(/[\s,，#]+/)
-          .filter(Boolean),
-        (k) => b("tagSearch", "#" + E(k), "tagLink", k),
-      ) +
       rich(n) +
       (n.remark ? head("备注") + rich({ body: n.remark, images: [] }) : "") +
-      pair(btn("editNote", "pen-line", "编辑", id), btn("singleWord", "download", "导出 Word", id, "soft")) +
-      related(n),
+      pair(btn("editNote", "pen-line", "编辑", id), btn("singleWord", "download", "导出 Word", id, "soft")),
   );
 }
 function noteEdit(id = "", pref = {}, draft = null) {
@@ -1026,7 +1056,7 @@ function noteEdit(id = "", pref = {}, draft = null) {
   modal(
     id ? "编辑笔记" : "新建笔记",
     field("标题", "title", n.title, "text", 'required maxlength="400" placeholder="写个标题，方便下次回忆"') +
-      folderField(n.path) +
+      directoryFields(S.folders.includes(n.path) ? n.path : "收集箱", false, "path", true) +
       '<div class="templates">' +
       '<small id="draftHint">草稿自动保存</small></div>' +
       '<div class="toolbar">' +
@@ -1051,9 +1081,12 @@ function noteEdit(id = "", pref = {}, draft = null) {
       E(n.body) +
       '</textarea><div id="preview" hidden></div><div id="pics"></div>' +
       area("备注", "remark", n.remark, "补充说明，也可以搜索") +
-      field("标签", "tags", n.tags, "text", 'placeholder="如 #易错 #公式"') +
       end("notes", id, "保存笔记"),
     (v) => {
+      if (!v.path || children(v.path).length) {
+        $("#editor .pathButton").click();
+        return toast("请选择笔记所在的目录");
+      }
       if (el("photo").disabled) return toast("图片处理中，请稍候");
       if (!v.body && !draftPics.length && !v.remark) return toast("请填写正文、备注或添加图片");
       const next = {
@@ -1068,7 +1101,7 @@ function noteEdit(id = "", pref = {}, draft = null) {
       if (page === "library") {
         query = "";
         filter = "全部";
-        if (!isIn(next.path, branch)) branch = "";
+        branch = next.path;
       }
       commit("笔记已保存", [next]);
     },
@@ -1176,22 +1209,15 @@ Object.assign(act, {
     filter = k;
     render();
   },
-  folderNew: () => folderForm(false),
-  folderEdit: () => folderForm(true),
-  folderDelete: () => {
-    if (confirm("删除当前目录和所有子目录？其中的笔记、卡片和任务会移到收集箱。")) {
-      moveFolder("");
-      branch = parentOf(branch);
+  folderNew: () => folderForm(),
+  folderEdit: (p) => folderForm(p || branch),
+  folderDelete: (target) => {
+    if (confirm("删除「" + target + "」和下级目录？笔记、卡片和任务会移到收集箱。")) {
+      moveFolder(target, "");
       commit("已移至收集箱");
     }
   },
   card,
-  tagSearch: (k) => {
-    branch = "";
-    query = "#" + k;
-    filter = "全部";
-    go("library");
-  },
   note: () => noteEdit(),
   editNote: (id) => noteEdit(id),
   toMemory: () => go("memory"),
@@ -1242,9 +1268,14 @@ function elapsed(t) {
 function tick() {
   if (S?.timer) {
     let s = Math.max(0, elapsed(S.timer));
+    if (el("sessionProgress"))
+      el("sessionProgress").style.width = Math.min(100, (s / (60 * S.timer.min)) * 100) + "%";
     const clockText =
       (s >= 3600 ? Math.floor(s / 3600) + ":" : "") + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60);
-    document.querySelectorAll("[data-clock]").forEach((x) => (x.textContent = clockText));
+    document.querySelectorAll("[data-clock]").forEach((x) => {
+      x.textContent = clockText;
+      x.classList.toggle("hours", s >= 3600);
+    });
   }
   if (S?.timer && el("progressArc"))
     el("progressArc").setAttribute(
@@ -1260,22 +1291,14 @@ function tick() {
   }
 }
 function timer() {
-  let t = S.timer;
-  modal(
-    "专注计时",
-    '<div class="center"><h3>' +
-      E(t.title) +
-      '</h3><strong class="clock" data-clock></strong>' +
-      under("目标 " + t.min + (t.start ? " 分钟 · 关闭后仍会继续计时" : " 分钟 · 已暂停")) +
-      "</div>" +
-      pair(
-        btn("pause", t.start ? "pause" : "play", t.start ? "暂停" : "继续", "", "soft"),
-        btn("finish", "check", "结束并记录"),
-      ) +
-      b("discard", "放弃这次计时", "wide link"),
-  );
-  tick();
+  if (page === "focusRoom") {
+    dismiss();
+    render();
+  } else go("focusRoom");
 }
+window.setInterval(() => {
+  if (loaded && !document.hidden) tick();
+}, 500);
 function logEdit(id, t) {
   let o = val("logs", id) || {
     date: page === "plan" ? selected : day(),
@@ -1322,7 +1345,12 @@ function logEdit(id, t) {
       delete v.done;
       put("logs", o, { ...v, min: +v.min });
     },
-    t ? timer : null,
+    t
+      ? () => {
+          dismiss();
+          render();
+        }
+      : null,
   );
 }
 Object.assign(act, {
@@ -1343,20 +1371,19 @@ Object.assign(act, {
       startTimer,
     );
   },
-  pause: (inline) => {
+  pause: () => {
     let t = S.timer;
     t.seconds = elapsed(t);
     t.start = t.start ? 0 : Date.now();
     save();
     render();
-    if (inline !== true) timer();
   },
   finish: () => {
     if (S.timer.start) act.pause(true);
     logEdit("", S.timer);
   },
   discard: () => {
-    if (confirm("放弃这次计时？")) {
+    if (confirm("放弃本次计时？本次时长不会计入专注记录。")) {
       S.timer = null;
       commit("计时已取消");
     }
@@ -1543,7 +1570,7 @@ function me() {
         row("profile", "moon", "外观与昵称", S.theme, "", "", 2) +
         row("go", "database", "数据备份与导出", "恢复备份 · 导出 Markdown", "backup", "", "1") +
         row("recycle", "archive-restore", "笔记回收站", S.trash.length + " 篇，可恢复图片与正文") +
-        row("about", "sailboat", "关于知岸", "安卓个人版 0.6.0"),
+        row("about", "sailboat", "关于知岸", "安卓个人版 0.7.0"),
     )
   );
 }
@@ -1627,7 +1654,7 @@ Object.assign(act, {
     ),
   about: () =>
     modal(
-      "知岸 · 0.6.0",
+      "知岸 · 0.7.0",
       under("为个人备考设计的离线学习手帐。无需账号，不联网，不自动同步。") +
         under(
           "在其他应用中分享文字或图片给知岸，可自动存入收集箱，单次最多 12 张。长按手机桌面添加知岸小组件，查看目标和待办。",
@@ -1643,7 +1670,7 @@ function backup() {
     panel(
       under(S.notes.length + " 篇笔记 · " + S.tasks.length + " 项任务 · " + S.exams.length + " 个考试目标") +
         row("export", "download", "完整备份", "JSON · 含壁纸、图片、计划、记忆卡片与回收站") +
-        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.6 版备份", "", "", 1) +
+        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.7 版备份", "", "", 1) +
         row("markdown", "file-text", "导出 Markdown", "全部笔记，含内嵌图片", "", "", 2),
     ) +
     under(
@@ -1672,8 +1699,6 @@ function* parts(kind) {
         n.path +
         " · " +
         n.date +
-        " · " +
-        (n.tags || "") +
         "\n\n" +
         (n.reason ? "错因：" + n.reason + "\n\n" : "") +
         n.body
@@ -1701,7 +1726,7 @@ function* parts(kind) {
     return;
   }
   const { notes, trash, cards, ...details } = S;
-  yield JSON.stringify({ ...details, timer: null }).slice(0, -1);
+  yield JSON.stringify({ ...details, focusPhoto, timer: null }).slice(0, -1);
   for (const [key, collection] of Object.entries({ notes, trash, cards })) {
     yield ',"' + key + '":[';
     for (let i = 0; i < collection.length; i++) {
@@ -1749,6 +1774,9 @@ function valid(s) {
   if (
     !s ||
     !validSkin(s) ||
+    (s.focusPhoto !== undefined &&
+      (!str(s.focusPhoto) ||
+        (s.focusPhoto && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.focusPhoto)))) ||
     !["跟随系统", "深色", "浅色"].includes(s.theme) ||
     s.version !== 2 ||
     !str(s.name) ||
@@ -1871,6 +1899,8 @@ function restore(s) {
     const tx = save([...s.notes, ...s.trash, ...s.cards], [], true, s);
     modal("正在恢复", under("正在写入本机数据，请稍候…"));
     tx.oncomplete = () => {
+      focusPhoto = s.focusPhoto || "";
+      delete s.focusPhoto;
       S = s;
       branch = query = "";
       filter = "全部";

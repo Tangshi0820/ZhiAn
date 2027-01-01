@@ -66,15 +66,15 @@ with sync_playwright() as w:
     upload(qa,'qa')
     assert get('S.cards.length===2 && valid(S)')
     assert not p.locator('.flash img').count()
-    p.select_option('#order','最早导入')
+    p.click('#order+button');p.click('#choices [data-v=最早导入]')
     p.locator('[data-a=answer]').first.click()
     assert p.locator('.answer img').count()==1
     p.screenshot(path='build/screens/memory.png')
-    p.select_option('#order','随机打乱')
-    p.select_option('#rootFolder','申论')
+    p.click('#order+button');p.click('#choices [data-v=随机打乱]')
+    p.click('.pathButton');p.click('#choices [data-v=申论]');p.click('#choices [data-v=申论].choice')
     assert p.locator('.flash').count()==0
-    p.select_option('#rootFolder','行测')
-    p.select_option('[name=path]','行测/资料分析')
+    p.click('.pathButton');p.click('#choices [data-v=行测]')
+    p.click('#choices [data-v="行测/资料分析"]')
     assert p.locator('.flash').count()==2
     get("act.markCard(S.cards[0].id)")
     exported=download("act.exportCards()","cards")
