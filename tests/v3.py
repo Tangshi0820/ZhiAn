@@ -23,7 +23,7 @@ with sync_playwright() as w:
  def sel(k,v):p.select_option('[name="'+k+'"]',v)
  def shot(n):
   p.wait_for_timeout(210)
-  p.screenshot(path='../scratch/'+n+'.png')
+  p.screenshot(path='build/screens/'+n+'.png')
   assert get('!el("sheet").offsetWidth||el("sheet").scrollWidth<=el("sheet").offsetWidth')
  try:
   launch('old')
@@ -84,6 +84,6 @@ with sync_playwright() as w:
   print('PASS time budget, new questions, score validation, by-exam filter, follow-up, trash backup',flush=True)
   assert not errors,errors
  except:
-  print(errors,get('el("toast").innerText'),get('el("sheet").innerText')[:300]);p.screenshot(path='../scratch/fail3.png');raise
+  print(errors,get('el("toast").innerText'),get('el("sheet").innerText')[:300]);p.screenshot(path='build/screens/fail3.png');raise
  finally:b.close()
 

@@ -29,7 +29,7 @@ with sync_playwright() as w:
   assert get("[...document.querySelectorAll('[data-a]')].every(x=>typeof act[x.dataset.a]==='function')")
  def submit():p.locator('#editor [type=submit]').click();check()
  def fill(k,v):p.fill('[name="'+k+'"]',str(v))
- def shot(n):p.screenshot(path='../scratch/q5-'+n+'.png')
+ def shot(n):p.screenshot(path='build/screens/q5-'+n+'.png')
  try:
   launch('old')
   get("""S.name="小舟";S.skin=baseSkin();S.skin.stops=mkStops(palettes[2].slice(1))

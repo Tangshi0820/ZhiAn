@@ -1,0 +1,45 @@
+# Local builds, SDKs and generated web assets
+/build/
+/out/
+/dist/
+/scratch/
+/sdk/
+/offline.html
+*.apk
+*.idsig
+*.aab
+*.dex
+*.class
+*.zip
+*.jar
+local.properties
+# Signing material and developer-specific config
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.pass
+*.pk8
+keystore.properties
+.env
+.env.*
+/signing/
+# Personal exports and test results
+*.json
+/backups/
+/exports/
+/test-results/
+/ui*.png
+/preview.png
+# Editor and Python
+.idea/
+.vscode/
+.gradle/
+*.iml
+.DS_Store
+Thumbs.db
+.venv/
+__pycache__/
+*.py[cod]

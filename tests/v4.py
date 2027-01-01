@@ -25,7 +25,7 @@ with sync_playwright() as w:
  def shot(n):
   p.wait_for_timeout(210)
 
-  p.screenshot(path='../scratch/'+n+'.png')
+  p.screenshot(path='build/screens/'+n+'.png')
   assert get("document.body.scrollWidth<=innerWidth && (studio.hidden || el('tools').scrollWidth<=el('tools').offsetWidth)")
  def drag(selector,dx,dy):
   node=p.locator(selector);node.scroll_into_view_if_needed();box=node.bounding_box()

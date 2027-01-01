@@ -1,6 +1,5 @@
 from view import *
 import json,sys,zipfile
-Path("../scratch").mkdir(exist_ok=True)
 from tempfile import TemporaryDirectory
 with sync_playwright() as w, TemporaryDirectory() as tmp:
  b,p=launch(w,390,844)
@@ -25,7 +24,7 @@ with sync_playwright() as w, TemporaryDirectory() as tmp:
   p.locator('nav [data-v="'+k+'"]').click()
  def fill(k,v):p.locator('[name="'+k+'"]').fill(v)
  def submit():p.locator('button[type=submit]').click()
- def shot(n):p.screenshot(path='../scratch/'+n+'.png')
+ def shot(n):p.screenshot(path='build/screens/'+n+'.png')
  def check():
   assert not errors,errors
   assert get('valid(S)')

@@ -3,6 +3,7 @@ from pathlib import Path
 import os,shutil
 base=Path(__file__).resolve().parent.parent
 os.chdir(base)
+Path("build/screens").mkdir(parents=True, exist_ok=True)
 def launch(w,ww,hh):
  b=w.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
  p=b.new_page(viewport={'width':ww,'height':hh})
