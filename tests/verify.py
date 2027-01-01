@@ -19,8 +19,6 @@ with sync_playwright() as w, TemporaryDirectory() as tmp:
   while get('$("nav").hidden'):click("back")
   if k=="me":
    go("home");click("go","me");return
-  if k=="review":
-   go("learn");click("learnTab","复习");return
   p.locator('nav [data-v="'+k+'"]').click()
  def fill(k,v):p.locator('[name="'+k+'"]').fill(v)
  def submit():p.locator('button[type=submit]').click()
@@ -46,18 +44,27 @@ with sync_playwright() as w, TemporaryDirectory() as tmp:
   p.locator('#photo').set_input_files(['android/res/drawable-xxxhdpi/icon.png']*2)
   p.locator('#pics img').nth(1).wait_for()
   click('deletePic','0');click('preview');assert p.locator('#preview img').count()==1
-  click('preview');fill('tags','计算方法');fill('due',get('day()'));shot('editv2');submit()
-  reload();assert get('S.notes[0].images.length===1 && S.notes[0].task')
+  click('preview');fill('tags','计算方法');fill('remark','备注测试');shot('editv2');submit()
+  reload();assert get('S.notes[0].images.length===1 && !S.notes[0].task')
   shot('myday');check();print('PASS exam onboarding repeat task timer image persistence',flush=True)
   go('library');shot('lib');p.fill('#search','计算方法');click('card');click('star');click('pin');click('editNote');fill('title','增长量和增长率');submit()
-  click('folder','行测');click('folder','行测/资料分析')
+  click('folder','行测');click('folderEdit');fill('title','行测新版');submit()
   click('folderNew');fill('title','资料速算');submit()
   click('note');fill('title','估算');fill('body','练习');submit()
   click('folderEdit');fill('title','速算');submit();assert get('S.notes[0].path.endsWith("/速算")')
   click('folderEdit');click('folderDelete');assert get('S.notes[0].path==="收集箱"')
-  go('review');shot('rev');click('begin');click('reveal');click('grade','2')
-  assert get('due().length===0 && S.reviews.length===1 && S.notes[1].due===day(1)')
-  check();print('PASS note tree, tags, review queue',flush=True)
+  go('library');p.fill('#search','备注测试');assert p.locator('#results [data-a=card]').count()==1
+  click('filter');assert p.locator('#results [data-a=card]').count()==1
+  go('learn');assert p.locator('#journal').count()==1 and '复习' not in p.locator('#page').inner_text()
+  go('plan');assert p.locator('.planGrid button').count()>=28
+  click('calendarMode');assert p.locator('.week button').count()==7
+  go('memory');click('newCard');fill('title','提问');fill('body','隐藏回答');submit()
+  assert '隐藏回答' not in p.locator('#page').inner_text()
+  click('answer');assert '隐藏回答' in p.locator('#page').inner_text()
+  card=p.locator('.flash article').first
+  card.hover();p.mouse.down();p.wait_for_timeout(650);p.mouse.up()
+  click('missedOnly','missed');assert get('S.cards[0].missed')
+  check();print('PASS note tree, search, journal, calendar, recall',flush=True)
   go('me');click('go','exam');click('event');fill('title','报名');submit()
   click('eventDone');click('job');fill('title','岗位 test');submit()
   assert get('S.notes[0].kind==="岗位"')
@@ -72,7 +79,7 @@ with sync_playwright() as w, TemporaryDirectory() as tmp:
   p.locator('#sheet [data-a="restore"]').click()
   p.wait_for_function("page==='home' && S.notes.length===3")
   reload()
-  assert get('S.notes.length===3 && S.notes[2].images.length===1')
+  assert get('S.notes.length===3 && S.notes[2].images.length===1 && S.cards[0].missed')
   go('me');click('go','backup')
   with p.expect_download() as out:click('markdown')
   assert '增长量和增长率' in out.value.path().read_text()
@@ -80,7 +87,7 @@ with sync_playwright() as w, TemporaryDirectory() as tmp:
   check()
   for width in (320,360,390,430,600,720):
    p.set_viewport_size({'width':width,'height':820})
-   for key in ['home','plan','library','review','learn','recap','me','exam','backup','stats']:
+   for key in ['home','plan','library','learn','memory','me','exam','backup','stats']:
     get('go("'+key+'")');check()
   print('PASS responsive layout',flush=True)
  except:

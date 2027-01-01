@@ -6,7 +6,6 @@ function day(n = 0, s) {
 }
 const diff = (a, b = day()) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
-
 const modules = {
   行测: "资料分析 资料分析/基期与现期 资料分析/增长率 资料分析/增长量 资料分析/比重 资料分析/平均数 言语理解 言语理解/逻辑填空 言语理解/片段阅读 判断推理 判断推理/图形推理 判断推理/逻辑判断 数量关系 常识判断 政治理论",
   申论: "归纳概括 提出对策 综合分析 应用文写作 大作文 好词好句与素材",
@@ -23,7 +22,7 @@ const folderSeed = Object.entries(modules).flatMap(([k, s]) => [
   k,
   ...s
     .split(" ")
-    .filter(Boolean)
+    .filter((t) => t && !t.includes("/"))
     .map((t) => k + "/" + t),
 ]);
 const first = [
@@ -53,13 +52,13 @@ const first = [
   ],
   [
     "整理一条容易重复的错误",
-    "选一道错题截图，记下当时怎么想的、错在何处、下次第一步做什么。加入明天的复习。",
+    "选一道错题截图，记下当时怎么想的、错在何处、下次第一步做什么。存入自己的错题目录。",
     "错题总结",
     20,
   ],
   [
     "复习笔记，换题验证",
-    "先不看答案复述思路，再换一道同类题。如果需要提示才能做，选择“有点模糊”。",
+    "先不看答案复述思路，再换一道同类题。如果需要提示才能做，在记忆中长按标记没背住。",
     "个人心得",
     25,
   ],
@@ -83,6 +82,7 @@ const blank = () => ({
   events: [],
   logs: [],
   reviews: [],
+  cards: [],
   timer: null,
   theme: "跟随系统",
   notify: "",
@@ -93,19 +93,10 @@ const tabs = {
   learn: ["学习", "timer"],
   home: ["首页", "house"],
   library: ["知识库", "book-open"],
-  recap: ["复盘", "chart-spline"],
+  memory: ["记忆", "layers"],
 };
-const marks = ["没记住", "有点模糊", "已掌握"];
-const stages = [
-  "了解考试",
-  "基础学习",
-  "专项突破",
-  "强化训练",
-  "考前冲刺",
-  "等待成绩",
-  "准备面试",
-  "已结束",
-];
+
+const stages = ["了解考试", "基础学习", "专项突破", "强化训练", "考前冲刺", "等待成绩", "准备面试", "已结束"];
 function migrate(old) {
   const t = blank(),
     path = (x) =>
@@ -119,8 +110,7 @@ function migrate(old) {
   t.reviews = old.reviews;
   t.notes = old.cards.map((x) => {
     let p = path(x) + (x.topic ? "/" + x.topic : "");
-    for (let a = p; a; a = a.split("/").slice(0, -1).join("/"))
-      if (!t.folders.includes(a)) t.folders.push(a);
+    for (let a = p; a; a = a.split("/").slice(0, -1).join("/")) if (!t.folders.includes(a)) t.folders.push(a);
     const { image, ...other } = x;
     return {
       ...other,

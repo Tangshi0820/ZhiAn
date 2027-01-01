@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-<rect width="48" height="48" rx="14" fill="#157569"/>
-<path d="M23 7 10 30l13-4Z" fill="#fff"/><path d="M27 13v14l11 4Z" fill="#ffc479"/>
-<path d="M6 33q10 3 19-1t16 1q-5 7-17 7T6 33" fill="white"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#1AB69D"/><stop offset="1" stop-color="#06495D"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="48" fill="url(#sea)"/>
+  <circle cx="126" cy="61" r="21" fill="#FFD279"/>
+  <path d="M34 68 Q64 65 91 88 L91 151 Q68 132 34 132Z" fill="#92E4D4"/>
+  <path d="M34 51 Q69 52 91 78 L91 139 Q60 108 34 107Z" fill="#FCFFF3"/>
+  <path d="M101 108 Q124 85 158 85 L158 132 Q128 132 101 151Z" fill="#FFFDF2"/>
+  <path d="M101 129 Q127 105 158 104 L158 132 Q128 132 101 151Z" fill="#90E9D6"/>
+</svg>

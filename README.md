@@ -1,10 +1,10 @@
 # ZhiAn · 知岸
 
-个人备考用的离线 Android 学习手帐。打开首页看考试倒计时和今日任务，在「学习」计时或复习，把笔记与错题收进知识库，周末到「复盘」安排下一周。
+个人备考用的离线 Android 学习手帐。打开首页看考试倒计时和今日任务，在「学习」计时，在「知识库」整理笔记并与电脑上的 Word 互导，在「记忆」按目录背问答卡。
 
-**当前基线为 v0.5.0**，包名 `cn.zhian.study`，versionCode 为 5，支持 Android 8.0 及以上。Android Activity 加载 APK 内置的 HTML、CSS、JavaScript。无账号、无后端、无网络权限。日常开发不需要 npm、Gradle 或运行服务器。
+**当前基线为 v0.6.0**，包名 `cn.zhian.study`，versionCode 为 6，支持 Android 8.0 及以上。Android Activity 加载 APK 内置的 HTML、CSS、JavaScript。无账号、无后端、无网络权限。日常开发不需要 npm、Gradle 或运行服务器。
 
-[使用手册](docs/USER_GUIDE.md) · [代码地图与测试](docs/DEVELOPMENT.md) · [签名和覆盖升级](docs/SIGNING.md) · [原版源码提交](https://github.com/Tangshi0820/ZhiAn/commit/aa0a0ef1313b834b47c057637c1e41d7ad6ff40f)
+[更新说明](CHANGELOG.md) · [使用手册及 AI 问答提示词](docs/USER_GUIDE.md) · [代码地图与测试](docs/DEVELOPMENT.md) · [签名和覆盖升级](docs/SIGNING.md) · [原版源码提交](https://github.com/Tangshi0820/ZhiAn/commit/aa0a0ef1313b834b47c057637c1e41d7ad6ff40f)
 
 > **换电脑时分开保管三样东西。** GitHub 保存源代码。要给原手机覆盖升级，还需私下迁移原签名文件。手机里的笔记和学习记录由「我的 → 数据备份与导出 → 完整备份」导出 JSON。后两样都不要提交到公开仓库。
 
@@ -41,7 +41,7 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 python3 build.py
 ```
 
-成功后在 `build/ZhiAn-v0.5.0-debug.apk` 找到安装包。脚本自动检查签名和对齐。首次会在当前用户主目录的 `.zhian/debug/` 生成本机测试签名。debug 只标识测试签名，未启用 Android 调试标志。
+成功后在 `build/ZhiAn-v0.6.0-debug.apk` 找到安装包。脚本自动检查签名和对齐。首次会在当前用户主目录的 `.zhian/debug/` 生成本机测试签名。debug 只标识测试签名，未启用 Android 调试标志。
 
 **原手机已装知岸时，不要卸载来试这个包。** 测试签名通常与原版不同，请用空白模拟器或备用设备。覆盖升级请按[签名说明](docs/SIGNING.md)操作。
 
@@ -53,12 +53,14 @@ git pull --ff-only
 git switch -c feature/my-change
 # 编辑后在仓库根目录运行
 python3 build.py
-python3 tests/verify.py build/ZhiAn-v0.5.0-debug.apk
+python3 tests/verify.py build/ZhiAn-v0.6.0-debug.apk
+python3 tests/word.py build/ZhiAn-v0.6.0-debug.apk
+python3 tests/v6.py build/ZhiAn-v0.6.0-debug.apk
 git status --short
 git diff
 ```
 
-首次运行测试要先[安装 Playwright 和 Chromium](docs/DEVELOPMENT.md#tests)。核对修改后按实际文件名执行 `git add web/learning.js`、`git commit -m "说明这次修改"`、`git push -u origin feature/my-change`。需要换电脑继续时，先确保分支已经推送。新电脑 clone 后用 `git switch feature/my-change` 切到该分支。
+首次运行测试要先[安装 Playwright、Chromium 和 python-docx](docs/DEVELOPMENT.md#tests)。核对修改后按实际文件名执行 `git add web/learning.js`、`git commit -m "说明这次修改"`、`git push -u origin feature/my-change`。需要换电脑继续时，先确保分支已经推送。新电脑 clone 后用 `git switch feature/my-change` 切到该分支。
 
 ## 常见卡点
 
@@ -73,4 +75,4 @@ git diff
 
 ### 维护范围
 
-当前仓库保留 0.5.0 已有主题和壁纸功能。未采用的主题概念稿不属于本版。图标相关许可保留在 [web/LUCIDE-LICENSE.txt](web/LUCIDE-LICENSE.txt)。
+保留 v0.5.0 的主题和壁纸。Word 文件在本机读写，压缩库 [fflate 0.8.4](web/FFLATE-LICENSE.txt) 已随源码提供，无需 npm 安装。图标相关许可保留在 [web/LUCIDE-LICENSE.txt](web/LUCIDE-LICENSE.txt)。

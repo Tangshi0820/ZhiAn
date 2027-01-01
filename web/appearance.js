@@ -263,12 +263,11 @@ function overview(ts, ns, mins) {
   return (
     '<div class="overview">' +
     stat("plan", "circle-check", "今日完成", ts.filter((o) => o.done).length, "/ " + ts.length) +
-    stat("review", "layers", "待复习", ns.length, "篇") +
+    stat("memory", "layers", "记忆卡片", ns.length, "张") +
     stat("journal", "timer", "学习时长", mins, "分钟") +
     "</div>"
   );
 }
-
 const studio = el("studio");
 const segments = (key, items, value) =>
   '<div class="segments">' + list(items, ([k, l]) => b(key, l, k === value ? "chosen" : "", k)) + "</div>";
@@ -545,7 +544,6 @@ Object.assign(act, {
     drawStudio(true);
   },
 });
-
 function hsvColor(h, s, v) {
   return hex(
     [5, 3, 1].map((i) => {

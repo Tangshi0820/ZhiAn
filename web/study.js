@@ -3,17 +3,8 @@
 function upgrade(s) {
   if (s.trash === undefined) s.trash = [];
   if (s.practices === undefined) s.practices = [];
+  if (s.cards === undefined) s.cards = [];
   return s;
-}
-function collectionTip() {
-  let count = S.notes.filter((n) => n.path === "收集箱").length;
-  if (!count || branch || query || filter !== "全部") return "";
-  return b(
-    "folder",
-    I("inbox", 18) + "收集箱有 " + count + " 篇待整理<span>去归档 " + I("chevron-right", 14) + "</span>",
-    "shelf",
-    "收集箱",
-  );
 }
 function tagWords(t) {
   return String(t || "")
@@ -56,26 +47,18 @@ function batch() {
           "</small></span></label>",
       ) +
       "</div>" +
-      select("移动到", "dest", [["", "保留当前目录"], ...sortedFolders()]) +
+      directoryFields("", true, "dest") +
       field("追加标签", "extra", "", "text", 'placeholder="多个标签用空格隔开" maxlength="180"') +
-      select("复习安排", "arrange", [
-        ["", "保留原日期"],
-        ["0", "今天"],
-        ["1", "明天"],
-        ["3", "三天后"],
-        ["off", "取消复习"],
-      ]) +
       '<div class="foot">' +
       iconBtn("binMany", "trash-2", "移到回收站", "", "icon red") +
       '<button type="submit" class="primary">应用到所选笔记</button></div>',
     (v) => {
       const notes = chosenNotes();
       if (!notes.length) return toast("先选择要整理的笔记");
-      if (!v.dest && !v.extra && !v.arrange) return toast("请选择目录、标签或复习安排");
+      if (!v.dest && !v.extra) return toast("请选择目录或标签");
       for (let n of notes) {
         if (v.dest) n.path = v.dest;
         if (v.extra) n.tags = [...new Set([...tagWords(n.tags), ...tagWords(v.extra)])].join(" ");
-        if (v.arrange) n.due = v.arrange === "off" ? "" : day(+v.arrange);
       }
       commit("已整理 " + notes.length + " 篇笔记");
     },
@@ -105,7 +88,7 @@ function recycle() {
   modal(
     "笔记回收站",
     S.trash.length
-      ? under("笔记和图片会保留到你手动清除。恢复后沿用原来的复习日期。") +
+      ? under("笔记和图片会保留到你手动清除。") +
           list(
             S.trash,
             (n) =>
@@ -173,7 +156,6 @@ function receive() {
     date: day(),
     body,
     path: "收集箱",
-    kind: "学习笔记",
     source: text.match(/https?:\/\/\S+/)?.[0] || "",
     images,
     level: 0,
@@ -183,36 +165,30 @@ function receive() {
   act.folder("收集箱");
   toast("已加入收集箱");
 }
-
 // Personal study sessions only reference existing tasks, never reschedule them.
 function suggestions(limit) {
-  const completed = S.tasks.filter((t) => t.done);
   const rest = S.tasks
     .filter((t) => !t.done && t.date <= day())
     .sort(
-      (a, b) =>
-        Number(!!b.priority) - Number(!!a.priority) || a.date.localeCompare(b.date) || a.min - b.min,
+      (a, b) => Number(!!b.priority) - Number(!!a.priority) || a.date.localeCompare(b.date) || a.min - b.min,
     );
-  const reviews = due().slice(0, Math.max(1, Math.floor(limit / 6)));
-  const allocation = reviews.length * 2;
-  let left = limit - allocation,
+  let left = limit,
     chosen = [];
   for (let t of rest)
     if (t.min <= left) {
       chosen.push(t);
       left -= t.min;
     }
-  return { chosen, rest, reviews, allocation, total: limit - left, left };
+  return { chosen, rest, total: limit - left, left };
 }
 function timePanel() {
-  const open = today().filter((t) => !t.done),
-    count = due().length;
-  if (!open.length && !count && !late().length) return "";
+  const open = today().filter((t) => !t.done);
+  if (!open.length && !late().length) return "";
   return b(
     "budget",
     I("clock-3", 17) +
       '<span class="grow">还需约 ' +
-      (sum(open, "min") + sum(late(), "min") + count * 2) +
+      (sum(open, "min") + sum(late(), "min")) +
       " 分钟</span>按空闲时间安排" +
       I("chevron-right", 16),
     "shelf",
@@ -234,7 +210,7 @@ function budget() {
   );
 }
 function proposal() {
-  const { chosen, rest, reviews, allocation, total, left } = suggestions(budgetMin);
+  const { chosen, rest, total, left } = suggestions(budgetMin);
   return (
     '<div class="budgetInfo"><strong>建议用时 ' +
     total +
@@ -243,16 +219,6 @@ function proposal() {
     " 分钟</small>" +
     bar(Math.round((total / budgetMin) * 100)) +
     "</div>" +
-    (reviews.length
-      ? row(
-          "someReview",
-          "layers",
-          "回忆 " + reviews.length + " 篇到期笔记",
-          "每篇预计 2 分钟",
-          reviews.length,
-          tag(allocation + " 分钟"),
-        )
-      : "") +
     list(chosen, (t) =>
       row(
         "focus",
@@ -281,9 +247,7 @@ function proposal() {
         ) +
         "</details>"
       : "") +
-    under(
-      "预留约三分之一时间给到期复习，再优先排入标为重要、已逾期且能完整做完的任务。点一行即可开始，原日程不变。",
-    )
+    under("优先排入标为重要、已逾期且能完整做完的任务。点一行即可开始，原日程不变。")
   );
 }
 Object.assign(act, {
@@ -291,12 +255,6 @@ Object.assign(act, {
   limit: (m) => {
     budgetMin = +m;
     budget();
-  },
-  someReview: (n) => {
-    queue = due()
-      .slice(0, +n)
-      .map((x) => x.id);
-    present(false);
   },
   freeBlock: () =>
     S.timer
@@ -320,155 +278,14 @@ document.addEventListener("input", (e) => {
     .querySelectorAll(".slices button")
     .forEach((btn) => btn.classList.toggle("chosen", +btn.dataset.v === m));
 });
-
-// A prompt is optional. The question image stays fully hidden unless the user
-// explicitly moves the divider; the stored picture itself is never cropped.
-function reviewFields(n) {
-  return (
-    '<details class="recallSetup" ' +
-    (n.prompt || +n.mask ? "open" : "") +
-    "><summary>" +
-    I("layers", 17) +
-    "设置自测问题与图片遮挡</summary>" +
-    area("自测时先看到的问题", "prompt", n.prompt, "留空时以标题提问，如“同比下降时怎样倒推基期？”") +
-    '<div id="maskControls" hidden><div class="row"><small>首图可见部分</small><small id="visiblePct"></small></div><input aria-label="首图显示比例" type="range" min="0" max="100" name="mask" value="' +
-    (+n.mask || 0) +
-    '">' +
-    '<div class="maskShot"><img id="frontShot" alt="遮挡预览"><span id="cover"></span></div>' +
-    under("拖动滑块，让分界线停在题干和解析之间。其他图片和正文会自动隐藏。") +
-    "</div></details>"
-  );
-}
-function maskPreview() {
-  const box = el("maskControls");
-  if (!box) return;
-  box.hidden = !draftPics.length;
-  if (!draftPics.length) return;
-  const img = el("frontShot"),
-    amount = el("editor").elements.mask.value;
-  if (img.getAttribute("src") !== draftPics[0]) img.src = draftPics[0];
-  el("cover").style.top = amount + "%";
-  el("visiblePct").textContent = amount === "0" ? "全部隐藏" : amount + "%";
-}
-document.addEventListener("input", (e) => {
-  if (e.target.name === "mask") maskPreview();
-});
-let response = "";
-function present(reveal) {
-  const n = val("notes", queue[0]);
-  if (!n) {
-    dismiss();
-    toast(due().length ? "本轮已结束，还有 " + due().length + " 篇待复习" : "今天的复习完成了");
-    return;
-  }
-  response = reveal ? (el("attempt")?.value || "").trim() : "";
-  const mask = Math.min(100, Math.max(0, Number(n.mask) || 0));
-  let front =
-    mask && n.images[0]
-      ? '<div class="maskShot"><img src="' +
-        E(n.images[0]) +
-        '" style="clip-path:inset(0 0 ' +
-        (100 - mask) +
-        '% 0)" onload="this.parentNode.style.height=(this.clientHeight*' +
-        mask +
-        '/100)+\'px\'" alt="首图可见部分"></div>'
-      : "";
-  modal(
-    "复习 · 剩余 " + queue.length + " 条",
-    tag(n.path, tone(n.path)) +
-      "<h3>" +
-      E(n.prompt || n.title) +
-      "</h3>" +
-      (reveal
-        ? (response
-            ? '<div class="refAnswer"><small>我的回忆</small><article>' + E(response) + "</article></div>"
-            : "") +
-          head("对照笔记") +
-          rich(n) +
-          compareSummary(n) +
-          under(E(n.reason || "") + " " + linkify(n.source || "")) +
-          '<div class="grade">' +
-          list(marks, (m, i) =>
-            b("grade", m + "<small>" + reviewLabel(n, i) + "</small>", "c" + [3, 1, 0][i], i),
-          ) +
-          "</div>"
-        : front +
-          under("可以先口述，或把自己的思路写下来。自评后保存到复习记录。") +
-          '<textarea id="attempt" maxlength="4000" placeholder="先写下步骤、答案或一段改写稿（可选）"></textarea>' +
-          btn("reveal", "book-open", "查看笔记", "", "primary wide")),
-  );
-}
-function historyPanel(id) {
-  const w = !id && page === "recap" ? weekNumbers(day(), weekOffset) : null;
-  const rs = S.reviews.filter(
-    (x) => (!id || x.ref === id) && (!w || (x.date >= w.start && x.date <= w.stop)),
-  );
-  modal(
-    id ? "这篇笔记的复习记录" : w ? "回忆 · " + md(w.start) + " 起" : "复习记录",
-    list(
-      rs,
-      (r) =>
-        '<details class="recallLog"><summary>' +
-        tag(r.status || r.result || "已复习", r.status === marks[2] ? 0 : 1) +
-        " " +
-        E(r.title) +
-        "<small>" +
-        E(r.date) +
-        "</small></summary>" +
-        under(E(r.prompt || r.title)) +
-        "<article>" +
-        E(r.answer || "本次未填写回忆内容") +
-        "</article>" +
-        (val("notes", r.ref) ? more("card", "重看笔记", r.ref) : "") +
-        "</details>",
-    ) || no("还没有复习记录"),
-    null,
-    id ? () => card(id) : null,
-  );
-}
-function needsWork() {
-  let map = new Map();
-  for (const r of S.reviews) {
-    if (r.date < day(-13) || !r.ref) continue;
-    const list = map.get(r.ref) || [];
-    list.push(r);
-    map.set(r.ref, list);
-  }
-  return [...map]
-    .flatMap(([ref, rs]) => {
-      const n = val("notes", ref),
-        miss = rs.filter((x) => x.status !== marks[2]).length;
-      return n && miss >= 2 && rs[0].status !== marks[2] ? [{ n, miss }] : [];
-    })
-    .sort((a, b) => b.miss - a.miss);
-}
-function weakNotes() {
-  const data = needsWork();
-  return data.length
-    ? head("需要再练", more("weakSession", "集中回忆", "", "layers")) +
-        panel(
-          list(data.slice(0, 4), ({ n, miss }) =>
-            row("card", "lightbulb", E(n.title), "近 14 天有 " + miss + " 次没记住或模糊", n.id, "", 1),
-          ),
-        )
-    : "";
-}
-act.weakSession = () => {
-  queue = needsWork().map((x) => x.n.id);
-  present(false);
-};
-act.record = historyPanel;
-
 // Practice figures describe work done elsewhere. Only independently solved
 // questions are credited to the independent count; writing stays separate.
 function practiceEdit(id = "", ref = "") {
   const fromReport = $("#sheet [data-a=practiceNew]");
   const reportRef = fromReport?.dataset.v || "";
-  const weekStart = $("#sheet [data-week]")?.dataset.week;
-  const weekEnd = weekStart && day(6, weekStart);
   const examFilter = $("#sheet [data-a=practiceExam].active")?.dataset.v ?? "*";
   const x = val("practices", id) || {
-    date: weekEnd && weekEnd < day() ? weekEnd : day(),
+    date: day(),
     ref,
     exam: examFilter === "*" ? S.exams[0]?.id || "" : examFilter,
     mode: "同类新题",
@@ -517,9 +334,6 @@ function practiceEdit(id = "", ref = "") {
       save();
       render();
       if (fromReport) {
-        if (weekStart && (v.date < weekStart || v.date > weekEnd))
-          weekOffset = diff(monday(v.date), monday(day())) / 7;
-        render();
         practiceReport(reportRef, examFilter === "*" ? "*" : v.exam);
       } else practiceReport(n?.id || "");
     },
@@ -559,9 +373,7 @@ function practiceReport(ref = "", exam = "*") {
   let all = S.practices
     .filter((x) => (!ref || x.ref === ref) && (exam === "*" || (x.exam || "") === exam))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const w = !ref && page === "recap" ? weekNumbers(day(), weekOffset) : null;
-  if (w) all = all.filter((x) => x.date >= w.start && x.date <= w.stop);
-  const recent = w ? all : all.filter((x) => x.date >= day(-13));
+  const recent = all.filter((x) => x.date >= day(-13));
   modal(
     n ? "换题验证" : "练习复盘",
     (n ? "<h3>" + E(n.title) + "</h3>" : "") +
@@ -572,12 +384,7 @@ function practiceReport(ref = "", exam = "*") {
           ) +
           "</div>"
         : "") +
-      head(
-        w
-          ? '<span data-week="' + w.start + '">' + md(w.start) + " – " + md(w.stop) + "</span>"
-          : "近 14 天",
-        more("practiceNew", "新增记录", ref, "plus"),
-      ) +
+      head("近 14 天", more("practiceNew", "新增记录", ref, "plus")) +
       (recent.length
         ? practiceSummary(recent) + under("独立答对 = 答对 − 蒙对。超时可与其他结果重叠。")
         : under("在常用刷题 App 完成练习后，只记结果。新题和重做分开看。")) +
@@ -622,40 +429,24 @@ Object.assign(act, {
     });
   },
 });
-function practiceCard(n) {
-  let xs = S.practices.filter((x) => x.ref === n.id && x.date >= day(-13));
-  return (
-    row(
-      "practiceReport",
-      "chart-column",
-      "换题验证",
-      xs.length
-        ? "近 14 天独立答对 " + (sum(xs, "right") - sum(xs, "guess")) + " / " + sum(xs, "total") + " 题"
-        : "关联其他 App 的练习结果",
-      n.id,
-      "",
-      2,
-    ) +
-    row("record", "history", "回忆与改写记录", S.reviews.filter((x) => x.ref === n.id).length + " 条", n.id)
-  );
-}
 function weekPractice(w) {
   const rs = S.practices.filter((x) => x.date >= w.start && x.date <= w.stop);
   return rs.length ? head("外部练习") + practiceSummary(rs) : "";
 }
-
 function queryMatch(n) {
   const text = [
     n.title,
     n.body,
+    n.remark,
     n.tags,
-    n.reason,
-    n.source,
     n.path,
-    n.prompt,
-    n.firstAnswer,
-    n.revisedAnswer,
-    n.pointsText,
+    ...[n.body, n.remark || ""].map((s) =>
+      inlineParts(
+        s,
+        (text) => text,
+        () => "",
+      ),
+    ),
   ]
     .join(" ")
     .toLowerCase();
@@ -706,237 +497,5 @@ act.tagDone = () => {
   query = [...document.querySelectorAll(".cloud .picked")].map((x) => "#" + x.dataset.v).join(" ");
   filter = "全部";
   go("library");
-};
-act.groupReview = () => {
-  const items = matching()
-    .filter((n) => n.due && n.due <= day())
-    .sort(byDate("due"));
-  queue = items.map((n) => n.id);
-  if (queue.length) present(false);
-  else toast("这组笔记今天已经复习完了");
-};
-function filteredReview(ns) {
-  if (!branch && !query && filter === "全部") return "";
-  let count = ns.filter((n) => n.due && n.due <= day()).length;
-  return count
-    ? b(
-        "groupReview",
-        I("layers", 17) + "本组有 " + count + " 篇到期<span>开始复习 " + I("chevron-right", 16) + "</span>",
-        "shelf",
-      )
-    : "";
-}
-
-setInterval(tick, 1000);
-
-// A scoring point is keyed by its text, so reordering lines preserves checkmarks.
-const pointsOf = (s) =>
-  Array.from(
-    new Set(
-      String(s || "")
-        .split(/\r?\n/)
-        .map((x) => x.trim())
-        .filter(Boolean),
-    ),
-  );
-function compareSummary(n) {
-  if (!n.pointsText) return "";
-  const first = pointsOf(n.firstMiss),
-    last = pointsOf(n.missedText),
-    total = pointsOf(n.pointsText).length;
-  const repeated = last.filter((t) => first.includes(t));
-  return (
-    '<details class="compare"><summary>要点覆盖　' +
-    (total - first.length) +
-    " → " +
-    (total - last.length) +
-    " / " +
-    total +
-    '</summary><div class="draftPair"><div><small>初稿</small><article>' +
-    E(n.firstAnswer) +
-    "</article></div><div><small>改写</small><article>" +
-    E(n.revisedAnswer) +
-    "</article></div></div>" +
-    list(
-      pointsOf(n.pointsText),
-      (p) =>
-        '<div class="scored">' +
-        (repeated.includes(p)
-          ? tag("两次遗漏", 3)
-          : last.includes(p)
-            ? tag("改写漏写", 1)
-            : first.includes(p)
-              ? tag("已补上", 0)
-              : tag("已覆盖", 2)) +
-        "<span>" +
-        E(p) +
-        "</span></div>",
-    ) +
-    "</details>"
-  );
-}
-function compareEntry(n) {
-  if (n.origin) {
-    const parent = val("notes", n.origin);
-    return parent ? row("card", "book-open", "返回原笔记", E(parent.title), parent.id) : "";
-  }
-  const child = S.notes.find((x) => x.origin === n.id);
-  return (
-    compareSummary(n) +
-    row(
-      "rewrite",
-      "book-copy",
-      "申论 / 综应改写对照",
-      n.pointsText ? "编辑两稿与自评结果" : "逐项核对初稿与改写，标出漏点",
-      n.id,
-      "",
-      2,
-    ) +
-    (child ? row("card", "layers", "漏点复习卡", child.due ? dateText(child.due) : "未排期", child.id) : "")
-  );
-}
-act.rewrite = (id) => {
-  const n = val("notes", id),
-    child = S.notes.find((x) => x.origin === id);
-  const covered = [new Set(), new Set()];
-  const misses = [pointsOf(n.firstMiss), pointsOf(n.missedText)];
-  pointsOf(n.pointsText).forEach((t) =>
-    misses.forEach((m, i) => {
-      if (!m.includes(t)) covered[i].add(t);
-    }),
-  );
-  modal(
-    "改写对照",
-    '<details class="compare"><summary>原笔记 · ' +
-      E(n.title) +
-      "</summary>" +
-      rich(n) +
-      "</details>" +
-      area(
-        "初稿",
-        "firstAnswer",
-        n.firstAnswer ?? (n.body.length < 500 && !n.images.length ? n.body : ""),
-        "第一次作答",
-      ) +
-      area("改写稿", "revisedAnswer", n.revisedAnswer, "对照材料，换一种写法") +
-      area("参考要点 · 每行一条", "pointsText", n.pointsText, "简化办理流程\n增设线下服务窗口") +
-      '<div id="pointRows"></div><div id="verdict"></div><div id="cardOption">' +
-      check(
-        child ? "用本次漏点更新复习卡，安排明天复习" : "将改写仍遗漏的要点制成卡片，明天复习",
-        "makeCard",
-        !child || child.body === n.missedText,
-      ) +
-      "</div>" +
-      end("", "", "保存对照"),
-    (v) => {
-      if (!v.firstAnswer || !v.revisedAnswer || !pointsOf(v.pointsText).length)
-        return toast("请填写两次作答和参考要点");
-      const [a, z] = calculate();
-      if (
-        child &&
-        z.length &&
-        v.makeCard &&
-        child.body !== n.missedText &&
-        !confirm("漏点卡正文已手动修改，确定用本次漏点替换正文？")
-      )
-        return;
-      const changed = child && child.body !== z.join("\n");
-      if (child && !z.length && child.body === n.missedText) {
-        child.due = "";
-        child.status = "已掌握";
-      }
-      Object.assign(n, {
-        firstAnswer: v.firstAnswer,
-        rewriteDate: day(),
-        revisedAnswer: v.revisedAnswer,
-        pointsText: pointsOf(v.pointsText).join("\n"),
-        firstMiss: a.join("\n"),
-        missedText: z.join("\n"),
-      });
-      if (v.makeCard && z.length) {
-        const target = child || {
-          id: uid(),
-          path: n.path,
-          kind: "知识卡",
-          title: "漏点 · " + n.title,
-          tags: "改写 漏点",
-          origin: id,
-          images: [],
-          date: day(),
-        };
-        Object.assign(target, {
-          body: n.missedText,
-          due: day(1),
-          status: "待复习",
-          level: changed ? 0 : target.level || 0,
-        });
-        if (!child) S.notes.unshift(target);
-      }
-      commit("", child || !z.length || !v.makeCard ? [] : [S.notes[0]]);
-      card(id);
-      $(".compare").open = true;
-      toast(z.length && v.makeCard ? "已安排明天回顾 " + z.length + " 个漏点" : "已保存改写对照");
-    },
-    () => card(id),
-  );
-  const field = el("editor").elements.pointsText;
-  function calculate() {
-    const points = pointsOf(field.value),
-      [a, z] = covered.map((set) => points.filter((t) => !set.has(t)));
-    el("verdict").textContent = points.length
-      ? "初稿 " +
-        (points.length - a.length) +
-        " / " +
-        points.length +
-        "　改写 " +
-        (points.length - z.length) +
-        " / " +
-        points.length +
-        "　两次遗漏 " +
-        z.filter((t) => a.includes(t)).length +
-        " 项"
-      : "填入要点后，分别勾选两稿写到的内容。";
-    el("cardOption").hidden = !z.length;
-    return [a, z];
-  }
-  function drawPoints() {
-    const points = pointsOf(field.value);
-    el("pointRows").innerHTML = points.length
-      ? '<div class="scoreRow"><strong>勾选已写到的要点</strong><span>初稿</span><span>改写</span></div>' +
-        list(
-          points,
-          (p, k) =>
-            '<div class="scoreRow"><div>' +
-            E(p) +
-            "</div>" +
-            list(
-              covered,
-              (set, i) =>
-                '<label><input aria-label="' +
-                (i ? "改写" : "初稿") +
-                " · " +
-                E(p) +
-                '" type="checkbox" data-index="' +
-                k +
-                '" data-draft="' +
-                i +
-                '" ' +
-                (set.has(p) ? "checked" : "") +
-                "></label>",
-            ) +
-            "</div>",
-        )
-      : "";
-    el("pointRows").onchange = ({ target: c }) => {
-      const group = covered[c.dataset.draft],
-        t = points[c.dataset.index];
-      if (c.checked) group.add(t);
-      else group.delete(t);
-      calculate();
-    };
-    calculate();
-  }
-  field.oninput = drawPoints;
-  drawPoints();
 };
 start();

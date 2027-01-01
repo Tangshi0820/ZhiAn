@@ -2,21 +2,16 @@
 let learnTab = "专注",
   logPeriod = "全部日期",
   logSource = "全部来源",
-  weekOffset = 0,
   focusLength = 25,
   logLimit = 40;
 function learn() {
-  const tabs = [
-    ["专注", "专注计时"],
-    ["复习", "复习"],
-    ["记录", "专注记录"],
-  ];
   return (
     title("学习", btn("go", "chart-column", "统计", "stats", "link")) +
-    '<div class="studyTabs">' +
-    segments("learnTab", tabs, learnTab) +
-    "</div>" +
-    (learnTab === "专注" ? focusView() : learnTab === "复习" ? review() : journal())
+    focusView() +
+    '<div id="journal">' +
+    head("专注记录") +
+    journal() +
+    "</div>"
   );
 }
 const logType = (x) => (x.sourceType === "timer" ? "计时" : x.sourceType === "manual" ? "补记" : "旧版");
@@ -106,15 +101,7 @@ function focusView() {
         " <small>分钟</small></strong>" +
         I("chevron-right", 16),
     ) +
-    b(
-      "learnTab",
-      "<small>待复习</small><strong>" +
-        due().length +
-        " <small>篇</small></strong>" +
-        I("chevron-right", 16),
-      "",
-      "复习",
-    ) +
+    b("allStudy", "<small>累计专注</small><strong>" + S.logs.length + " <small>次</small></strong>") +
     "</div>" +
     head("从任务开始", more("goToday", "今日计划")) +
     panel(
@@ -130,12 +117,6 @@ function focusView() {
             ),
           )
         : row("task", "plus", "添加学习任务", "也可以直接开始自由专注"),
-    ) +
-    head("今天的记录", more("allStudy", "全部记录")) +
-    panel(
-      xs.length
-        ? list(xs.slice(0, 3), logItem)
-        : row("log", "pen-line", "补记学习时间", "纸上练习、听课也可以记在这里", "", "", 2),
     )
   );
 }
@@ -153,12 +134,7 @@ function journal() {
     if (!groups.has(x.date)) groups.set(x.date, []);
     groups.get(x.date).push(x);
   });
-  const types = [
-    "全部来源",
-    "计时",
-    "补记",
-    ...(S.logs.some((x) => logType(x) === "旧版") ? ["旧版"] : []),
-  ];
+  const types = ["全部来源", "计时", "补记", ...(S.logs.some((x) => logType(x) === "旧版") ? ["旧版"] : [])];
   return (
     '<div class="row journalFilters">' +
     ["全部日期", "本周", "今天"]
@@ -179,10 +155,8 @@ function journal() {
       ? list(
           [...groups],
           ([d, records]) =>
-            head(
-              d === day() ? "今天" : d === day(-1) ? "昨天" : dateText(d),
-              more("logDay", "查看当天", d),
-            ) + panel(list(records, logItem)),
+            head(d === day() ? "今天" : d === day(-1) ? "昨天" : dateText(d), more("logDay", "查看当天", d)) +
+            panel(list(records, logItem)),
         ) + (xs.length > logLimit ? b("moreLogs", "再看 40 条", "wide soft") : "")
       : panel(no("这个范围内还没有学习记录", btn("learnTab", "timer", "去专注", "专注", "soft"))))
   );
@@ -198,7 +172,8 @@ Object.assign(act, {
   learnTab: (t) => {
     learnTab = t;
     render();
-    window.scrollTo(0, 0);
+    if (t === "记录") el("journal").scrollIntoView();
+    else window.scrollTo(0, 0);
   },
   logPeriod: (t) => {
     logPeriod = t;
@@ -241,170 +216,5 @@ Object.assign(act, {
   },
   inlinePause: () => {
     act.pause(true);
-  },
-});
-
-// Weekly insights use only saved activities. Keep each note once and suppress
-// earlier recall failures when the last attempt of that week succeeded.
-function weeklyGaps(w) {
-  const inside = (d) => d >= w.start && d <= w.stop;
-  const byId = new Map(),
-    seen = new Set();
-  function add(id, reason) {
-    if (!byId.has(id)) byId.set(id, []);
-    byId.get(id).push(reason);
-  }
-  for (const r of S.reviews) {
-    if (!inside(r.date) || !r.ref || seen.has(r.ref)) continue;
-    seen.add(r.ref);
-    if (marks.slice(0, 2).includes(r.status)) add(r.ref, "回忆 · " + r.status);
-  }
-  const totals = new Map();
-  for (const p of S.practices) {
-    if (!inside(p.date) || !p.ref) continue;
-    const missed = p.total - p.right + p.guess;
-    totals.set(p.ref, (totals.get(p.ref) || 0) + missed);
-  }
-  for (const [id, m] of totals) if (m) add(id, "练习中有 " + m + " 题未独立答对");
-  for (const n of S.notes)
-    if (inside(n.rewriteDate || n.date) && n.missedText)
-      add(n.id, "改写漏了 " + pointsOf(n.missedText).length + " 个要点");
-  return S.notes.filter((n) => byId.has(n.id)).map((n) => ({ n, reason: byId.get(n.id).join(" · ") }));
-}
-function recap() {
-  const w = weekNumbers(day(), weekOffset),
-    xs = S.logs.filter((x) => x.date >= w.start && x.date <= w.stop);
-  const days = Array.from({ length: 7 }, (_, i) => day(i, w.start));
-  const values = days.map((d) =>
-      sum(
-        xs.filter((x) => x.date === d),
-        "min",
-      ),
-    ),
-    peak = Math.max(...values, 1);
-  const gaps = weeklyGaps(w),
-    pendingTasks = w.tasks.filter((x) => !x.done),
-    saved = S.notes.find((n) => n.weekStart === w.start);
-  const practice = S.practices.filter((x) => x.date >= w.start && x.date <= w.stop);
-  return (
-    title("复盘", btn("go", "chart-column", "学习统计", "stats", "link")) +
-    '<section class="recapPlot"><div class="row weekStepper">' +
-    iconBtn("moveWeek", "chevron-left", "前一周", -1) +
-    "<strong>" +
-    (weekOffset === 0 ? "本周　" : weekOffset === -1 ? "上周　" : "") +
-    md(w.start) +
-    " – " +
-    md(w.stop) +
-    "</strong>" +
-    (weekOffset < 0
-      ? iconBtn("moveWeek", "chevron-right", "后一周", 1)
-      : '<span class="icon" aria-hidden="true" style="opacity:.25">' + I("chevron-right") + "</span>") +
-    '</div><div class="plotTotal"><strong>' +
-    w.mins +
-    "</strong> 分钟<span>学习 " +
-    values.filter(Boolean).length +
-    " 天 · 复习 " +
-    w.rev +
-    " 次</span></div>" +
-    '<div class="daysPlot">' +
-    list(days, (d, i) =>
-      b(
-        "logDay",
-        "<small>" +
-          (values[i] || "") +
-          '</small><i style="height:' +
-          (values[i] ? Math.max(7, Math.round((68 * values[i]) / peak)) : 4) +
-          'px"></i><span>' +
-          wd(d) +
-          "</span>",
-        d === day() ? "now" : "",
-        d,
-        dateText(d) + " · " + values[i] + " 分钟",
-      ),
-    ) +
-    "</div>" +
-    b(
-      "summary",
-      "<span>任务完成　" + progress(w.tasks) + "</span>" + bar(pct(w.tasks)) + I("chevron-right", 16),
-      "plotTasks",
-      weekOffset,
-    ) +
-    "</section>" +
-    head("下次先练", gaps.length ? more("gapSession", "集中回忆", weekOffset, "layers") : "") +
-    (gaps.length
-      ? panel(
-          list(gaps, ({ n, reason }) => {
-            const planned = S.tasks.find((t) => t.ref === n.id && !t.done);
-            return (
-              '<div class="gapItem">' +
-              b(
-                "card",
-                "<strong>" + E(n.title) + "</strong><small>" + E(reason) + "</small>",
-                "grow",
-                n.id,
-              ) +
-              (planned
-                ? b("taskDetail", md(planned.date) + " 已排", "link", planned.id)
-                : btn("gapTask", "plus", "安排", n.id, "soft")) +
-              "</div>"
-            );
-          }),
-        )
-      : panel(row("go", "layers", "查看复习安排", "这周暂时没有待加强的知识点", "review"))) +
-    head("每周整理", more("weekNote", saved ? "查看周记" : "写周记", weekOffset, "pen-line")) +
-    panel(
-      row(
-        "summary",
-        "list-checks",
-        "未完成任务",
-        pendingTasks.length
-          ? "还有 " + pendingTasks.length + " 项，查看清单并调整日程"
-          : w.tasks.length
-            ? "这一周的任务都已完成"
-            : "这一周还没有任务",
-        weekOffset,
-      ) +
-        row(
-          "practiceReport",
-          "chart-column",
-          "练习复盘",
-          practice.length
-            ? "这周独立答对 " +
-                (sum(practice, "right") - sum(practice, "guess")) +
-                " / " +
-                sum(practice, "total") +
-                " 题"
-            : "记录在其他 App 的刷题结果",
-          "",
-          "",
-          2,
-        ) +
-        row("record", "history", "回忆记录", "查看这一周的作答和自评", "", "", 1),
-    ) +
-    under("按周汇总最近一次未掌握的笔记、关联练习中的错题和蒙对题，以及改写遗漏的要点。点知识点看原笔记。")
-  );
-}
-Object.assign(act, {
-  moveWeek: (v) => {
-    weekOffset = +v ? Math.min(0, weekOffset + Number(v)) : 0;
-    render();
-  },
-  gapSession: (v) => {
-    queue = weeklyGaps(weekNumbers(day(), +v)).map((x) => x.n.id);
-    present(false);
-  },
-  gapTask: (id) => {
-    const g = weeklyGaps(weekNumbers(day(), weekOffset)).find((g) => g.n.id === id);
-    if (!g) return;
-    const existing = S.tasks.find((x) => x.ref === id && !x.done);
-    if (existing) return act.taskDetail(existing.id);
-    taskEdit("", {
-      title: "再练 · " + g.n.title.slice(0, 80),
-      date: day(1),
-      min: 15,
-      path: g.n.path,
-      ref: id,
-      note: g.reason + "\n先独立回忆，再对照笔记。",
-    });
   },
 });

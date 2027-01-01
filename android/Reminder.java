@@ -31,7 +31,7 @@ public final class Reminder extends BroadcastReceiver {
     }
     static String tasks(JSONObject o){
         int e=count(o,"events",1);
-        return "待办 "+count(o,"tasks",0)+"  ·  复习 "+count(o,"reviews",0)+(e>0?"  ·  报考节点 "+e:"");
+        return "待办 "+count(o,"tasks",0)+(e>0?"  ·  报考节点 "+e:"");
     }
     static PendingIntent launch(Context c){
         return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);

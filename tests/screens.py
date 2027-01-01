@@ -11,7 +11,7 @@ with sync_playwright() as w:
  body{font-family:system-ui,sans-serif;color:#173d34;background:#e9f0e9;margin:0;padding:34px}
  header{display:flex;align-items:center;justify-content:space-between;margin:0 2px 24px}h1{font-size:24px;margin:0;letter-spacing:1px}small{font-size:14px;color:#48695f}
  main{display:flex;gap:20px}iframe{width:390px;height:846px;border:0;border-radius:26px;box-shadow:0 10px 27px #28423713}
- </style><header><h1>知岸　/　学习与复盘</h1><small>安卓 0.5.0　·　界面示例，日期与记录均为演示数据</small></header><main>"""+'<iframe src="ui"></iframe>'*3+'</main></html>'
+ </style><header><h1>知岸　/　笔记与记忆</h1><small>安卓 0.6.0　·　界面示例，日期与记录均为演示数据</small></header><main>"""+'<iframe src="ui"></iframe>'*3+'</main></html>'
  p.route('https://example.test/**',lambda r:r.fulfill(content_type='text/html; charset=utf-8',body=payload if r.request.url.endswith('ui') else html))
  p.goto('https://example.test/')
  for i,f in enumerate(p.frames[1:]):
@@ -27,11 +27,11 @@ with sync_playwright() as w:
    S.practices=[{id:'a',ref:'n0',exam:'ex',title:'资料分析 · 基期量',date:day(),mode:'同类新题',total:10,right:9,guess:1,slow:2,min:12,action:'先把下降百分比写成负数'},{id:'b',ref:'n0',exam:'b',title:'资料分析 · 基期量',date:day(-2),mode:'原题重做',total:5,right:5,guess:0,slow:1,min:6}]
    S.logs=[{id:'t0',min:25,title:'申论 · 应用文写作',date:day(),sourceType:'timer',path:'申论/应用文写作'},{id:'t1',min:20,title:'判断推理 · 错题回顾',date:day(),sourceType:'manual',path:'行测/判断推理'}]
    for(let j=1;j<=6;j++)S.logs.push({id:'lt'+j,title:'专项练习',min:[0,60,32,76,55,44,85][j],date:day(-j),path:'行测',sourceType:'timer'})
-   S.reviews=[{id:'r1',ref:'n2',date:day(),status:'有点模糊',title:S.notes[2].title},{id:'r2',ref:'n3',date:day(),status:'已掌握',title:S.notes[3].title}]
+   S.cards=['同比和环比分别比较哪个时期？','如何计算增长率？','已知现期量和增长率，怎么求基期量？'].map((title,i)=>({title,id:'c'+i,images:[],split:0,body:S.notes[0].body,path:'行测/资料分析',missed:i===1}))
    render()
    }""")
-  if i==1:f.evaluate("go('learn')")
-  if i==2:f.evaluate("go('recap')")
+  if i==1:f.evaluate("go('library')")
+  if i==2:f.evaluate("go('memory');document.querySelector('[data-a=answer]').click()")
  p.wait_for_timeout(450)
  p.screenshot(path=sys.argv[2])
  b.close()

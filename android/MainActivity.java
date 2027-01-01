@@ -23,16 +23,17 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> selection;
     private boolean pending;
     private volatile Uri saveTo;
-    private Writer writer;
+    private OutputStream writer;
+    private volatile boolean binary;
     private synchronized boolean writeChunk(String text,boolean end){
         try{
             if(saveTo==null)return false;
             if(writer==null){
                 OutputStream out=getContentResolver().openOutputStream(saveTo,"wt");
                 if(out==null)throw new IOException();
-                writer=new BufferedWriter(new OutputStreamWriter(out,StandardCharsets.UTF_8));
+                writer=new BufferedOutputStream(out);
             }
-            writer.write(text);
+            writer.write(binary?android.util.Base64.decode(text,android.util.Base64.NO_WRAP):text.getBytes(StandardCharsets.UTF_8));
             if(end){
                 writer.close();writer=null;saveTo=null;
                 say("文件已保存");
@@ -174,7 +175,8 @@ public final class MainActivity extends Activity {
                 runOnUiThread(()->{
                     if(pending||saveTo!=null)return;
                     pending=true;
-                    Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(filename.endsWith(".md")?"text/markdown":"application/json");
+                    binary=filename.endsWith(".docx");
+                    Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(binary?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":filename.endsWith(".md")?"text/markdown":"application/json");
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.putExtra(Intent.EXTRA_TITLE,filename);
                     try{startActivityForResult(i,SAVE);}catch(ActivityNotFoundException ex){

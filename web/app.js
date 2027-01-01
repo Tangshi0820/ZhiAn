@@ -18,7 +18,6 @@ const md = (s) => Number(s.slice(5, 7)) + "月" + Number(s.slice(8)) + "日";
 const dateText = (s) => (s ? s.slice(0, 4) + "年" + md(s) : "待定");
 const rate = (a, n) => (n ? Math.round((a * 100) / n) + "%" : "—");
 const sum = (arr, k) => arr.reduce((a, x) => a + Number(x[k] || 0), 0);
-
 let S,
   db,
   legacy,
@@ -33,7 +32,6 @@ let S,
   toastId,
   submitFn,
   backFn,
-  queue = [],
   draftPics = [],
   loaded = false;
 const act = {},
@@ -42,8 +40,7 @@ const act = {},
   isIn = (p, base) => !base || p === base || p.startsWith(base + "/");
 const today = () => S.tasks.filter((x) => x.date === day()),
   late = () => S.tasks.filter((x) => !x.done && x.date < day());
-const due = () => S.notes.filter((x) => x.due && x.due <= day()).sort(byDate("due")),
-  byDate = (k) => (a, b) => a[k].localeCompare(b[k]);
+const byDate = (k) => (a, b) => a[k].localeCompare(b[k]);
 const pending = () => S.events.filter((x) => !x.done).sort(byDate("date"));
 const head = (t, a = "") => '<div class="row hd"><h2>' + t + "</h2>" + a + "</div>";
 const tag = (t, k = 0) => '<small class="tag c' + k + '">' + E(t) + "</small>";
@@ -71,13 +68,7 @@ const row = (a, i, t, n = "", v = "", right = "", k = 0) =>
     v,
   );
 const title = (t, action = "", hint = "") =>
-  '<header class="row"><div><h1>' +
-  t +
-  "</h1>" +
-  (hint ? under(hint) : "") +
-  "</div>" +
-  action +
-  "</header>";
+  '<header class="row"><div><h1>' + t + "</h1>" + (hint ? under(hint) : "") + "</div>" + action + "</header>";
 const pct = (xs) => (xs.length ? Math.round((xs.filter((x) => x.done).length / xs.length) * 100) : 0);
 const bar = (n) => '<div class="bar"><i style="width:' + n + '%"></i></div>';
 const field = (l, k, v = "", type = "text", attr = 'required maxlength="100"') =>
@@ -91,16 +82,9 @@ const opts = (a, v) =>
     let [k, l] = Array.isArray(x) ? x : [x, x];
     return '<option value="' + E(k) + '" ' + (k === v ? "selected" : "") + ">" + E(l) + "</option>";
   });
-const select = (l, k, a, v) =>
-  "<label>" + l + '<select name="' + k + '">' + opts(a, v) + "</select></label>";
+const select = (l, k, a, v) => "<label>" + l + '<select name="' + k + '">' + opts(a, v) + "</select></label>";
 const check = (l, k, v) =>
-  '<label class="ck"><input type="checkbox" name="' +
-  k +
-  '" ' +
-  (v ? "checked" : "") +
-  ">" +
-  l +
-  "</label>";
+  '<label class="ck"><input type="checkbox" name="' + k + '" ' + (v ? "checked" : "") + ">" + l + "</label>";
 const end = (k = "", id = "", label = "保存") =>
   '<div class="foot">' +
   (id ? iconBtn("remove", "trash-2", "删除", k + ":" + id, "red icon") : "") +
@@ -115,13 +99,7 @@ const sortedFolders = () =>
     (x, y) =>
       S.folders.indexOf(x.split("/")[0]) - S.folders.indexOf(y.split("/")[0]) || x.localeCompare(y, "zh"),
   );
-const folderField = (p) =>
-  select(
-    "知识目录",
-    "path",
-    sortedFolders().map((s) => [s, s.split("/").join(" › ")]),
-    S.folders.includes(p) ? p : "收集箱",
-  );
+const folderField = (p) => directoryFields(S.folders.includes(p) ? p : "收集箱");
 function toast(t) {
   clearTimeout(toastId);
   el("toast").textContent = t;
@@ -137,7 +115,6 @@ function syncDevice() {
       title: S.exams[0]?.title || "",
       date: S.exams[0]?.date || "",
       tasks: counts(S.tasks.filter((x) => !x.done).map((x) => x.date)),
-      reviews: counts(S.notes.map((x) => x.due).filter(Boolean)),
       events: counts(pending().map((x) => x.date)),
       time: S.notify,
     }),
@@ -162,7 +139,15 @@ function save(pics = [], drop = [], replace = false, state = S, writeSkin = fals
   for (let n of pics) store.put(n.images, "pic:" + n.id);
   const { wallpaper, ...lean } = state;
   if (writeSkin || replace) store.put(wallpaper || "", "wallpaper");
-  store.put({ ...lean, trash: state.trash.map(imageMeta), notes: state.notes.map(imageMeta) }, "v2");
+  store.put(
+    {
+      ...lean,
+      cards: state.cards.map(imageMeta),
+      trash: state.trash.map(imageMeta),
+      notes: state.notes.map(imageMeta),
+    },
+    "v2",
+  );
   tx.onabort = () => {
     el("error").hidden = false;
   };
@@ -187,7 +172,7 @@ async function start() {
     } else {
       upgrade(S);
       await Promise.all(
-        [...S.notes, ...S.trash].map(
+        [...S.notes, ...S.trash, ...S.cards].map(
           async (x) => (x.images = x.picCount === 0 ? [] : (await read("pic:" + x.id)) || []),
         ),
       );
@@ -205,8 +190,7 @@ async function start() {
     receive();
   } catch (e) {
     console.error(e);
-    el("page").textContent =
-      "无法读取本机数据。请检查存储空间并更新系统 WebView 后重试，请勿清除应用数据。";
+    el("page").textContent = "无法读取本机数据。请检查存储空间并更新系统 WebView 后重试，请勿清除应用数据。";
   }
 }
 // Keep the previous read-only detail sheet when drilling into a child.
@@ -219,17 +203,13 @@ const detailLinks = new Set([
   "card",
   "goal",
   "goalTask",
-  "noteTask",
   "weekNote",
   "fromTask",
   "verifyTask",
   "practiceNew",
   "practiceEdit",
   "editNote",
-  "rewrite",
-  "schedule",
   "task",
-  "record",
   "practiceReport",
 ]);
 function modal(t, content, submit = null, back = null) {
@@ -250,6 +230,7 @@ function modal(t, content, submit = null, back = null) {
   el("sheet").scrollTop = 0;
 }
 function dismiss() {
+  delete act.confirmWord;
   el("layer").hidden = true;
   el("sheet").innerHTML = "";
   document.body.classList.remove("locked");
@@ -284,8 +265,8 @@ let monthShown = "";
 function go(p, node) {
   const root = node?.closest?.("nav");
   const origin = { page, y: window.scrollY, learnTab, monthShown, logPeriod, logSource, logLimit };
-  if (p === "review" || p === "journal" || p === "allJournal") {
-    learnTab = p === "review" ? "复习" : "记录";
+  if (p === "journal" || p === "allJournal") {
+    learnTab = "记录";
     if (p === "allJournal") {
       logPeriod = "全部日期";
       logSource = "全部来源";
@@ -320,12 +301,12 @@ function go(p, node) {
       filter = "全部";
     }
     if (p === "learn") learnTab = "专注";
-    if (p === "recap") weekOffset = 0;
   }
   dismiss();
   page = p;
   render();
-  window.scrollTo(0, 0);
+  if (page === "learn" && learnTab === "记录") el("journal").scrollIntoView();
+  else window.scrollTo(0, 0);
 }
 function goBack() {
   if (custom) {
@@ -377,15 +358,13 @@ Object.assign(act, {
     const [k, id] = v.split(":"),
       o = val(k, id);
     if (k === "notes") return trashNotes([o]);
-    if (
-      !confirm("确认删除「" + o.title + "」？" + (k === "exams" ? "相关节点将保留。" : "此操作无法撤销。"))
-    )
+    if (!confirm("确认删除「" + o.title + "」？" + (k === "exams" ? "相关节点将保留。" : "此操作无法撤销。")))
       return;
     S[k] = S[k].filter((x) => x !== o);
     if (k === "exams") for (const e of [...S.events, ...S.practices]) if (e.exam === id) e.exam = "";
     if (k === "goals") for (const t of S.tasks) if (t.goal === id) t.goal = "";
     if (k === "tasks") for (const n of [...S.notes, ...S.trash]) if (n.task === id) n.task = "";
-    commit("已删除");
+    commit("已删除", [], k === "cards" ? [id] : []);
   },
 });
 function render() {
@@ -394,12 +373,12 @@ function render() {
   $("nav").innerHTML = list(Object.entries(tabs), ([p, [t, i]]) =>
     b(
       "go",
-      "<i>" + I(i, 22) + (p === "learn" && (due().length || S.timer) ? "<em></em>" : "") + "</i>" + t,
+      "<i>" + I(i, 22) + (p === "learn" && S.timer ? "<em></em>" : "") + "</i>" + t,
       page === p ? "current" : "",
       p,
     ),
   );
-  el("page").innerHTML = { home, plan, library, learn, recap, me, stats, exam, backup }[page]();
+  el("page").innerHTML = { home, plan, library, learn, memory, me, stats, exam, backup }[page]();
   $("nav").hidden = !tabs[page];
   $("nav .current")?.setAttribute("aria-current", "page");
   tick();
@@ -442,7 +421,6 @@ document.addEventListener("keydown", (e) => {
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if (loaded) appearance();
 });
-
 const daysLeft = (x) =>
   !x.date
     ? "日期待定"
@@ -485,13 +463,7 @@ function taskList(xs) {
       '<div class="task ' +
       (x.done ? "done" : "") +
       '">' +
-      iconBtn(
-        "toggle",
-        x.done ? "circle-check" : "circle",
-        x.done ? "撤销完成" : "完成任务",
-        x.id,
-        "ring",
-      ) +
+      iconBtn("toggle", x.done ? "circle-check" : "circle", x.done ? "撤销完成" : "完成任务", x.id, "ring") +
       b(
         "taskDetail",
         "<strong>" +
@@ -503,7 +475,6 @@ function taskList(xs) {
           " 分钟" +
           (x.priority ? " · 优先" : "") +
           (x.series ? " · 重复" : "") +
-          (S.notes.some((n) => n.task === x.id || n.id === x.ref) ? " · 有笔记" : "") +
           "</small>",
         "grow",
         x.id,
@@ -517,7 +488,7 @@ function taskList(xs) {
 function home() {
   const now = new Date().getHours(),
     ts = today(),
-    ns = due(),
+    ns = S.cards,
     mins = sum(
       S.logs.filter((x) => x.date === day()),
       "min",
@@ -550,7 +521,7 @@ function home() {
     list(
       [
         ["note", "pen-line", "记笔记"],
-        ["wrong", "image-plus", "记错题"],
+        ["toMemory", "layers", "背卡片"],
         ["focus", "timer", S.timer ? "<span data-clock></span>" : "专注计时"],
         ["task", "calendar-plus", "加任务"],
       ],
@@ -574,17 +545,14 @@ function home() {
             "</i><div><strong>从第一周开始</strong>" +
             under("每天一小步，从选岗到整理错题。") +
             "</div></div>" +
-            pair(
-              btn("starter", "calendar-days", "预览七天计划"),
-              btn("task", "plus", "自己安排", "", "soft"),
-            )
+            pair(btn("starter", "calendar-days", "预览七天计划"), btn("task", "plus", "自己安排", "", "soft"))
           : no("今天还没有任务", btn("task", "plus", "添加任务", "", "soft")),
     ) +
     head("最近笔记", more("go", "知识库", "library")) +
     panel(
       S.notes.length
         ? list(S.notes.slice(0, 3), noteRow)
-        : row("note", "notebook-pen", "写下第一条笔记", "可附截图、加标签和设置复习"),
+        : row("note", "notebook-pen", "写下第一条笔记", "可附截图、添加备注和标签"),
     )
   );
 }
@@ -597,32 +565,39 @@ function plan() {
     chips(["日程", "阶段 · 月 · 周"], planMode, "planMode") +
     (planMode === "日程"
       ? panel(
-          '<div class="row cal">' +
-            iconBtn("week", "chevron-left", "上一周", "-7") +
-            b(
-              "pickDay",
-              selected.slice(0, 4) + " 年 " + Number(selected.slice(5, 7)) + " 月 " + I("chevron-down", 15),
-            ) +
-            b("date", "今天", "link", day()) +
-            iconBtn("week", "chevron-right", "下一周", "7") +
-            '</div><div class="week">' +
-            list(
-              Array.from({ length: 7 }, (_, i) => day(i, start)),
-              (d) =>
+          calendarToggle() +
+            (fullMonth
+              ? planMonth()
+              : '<div class="row cal">' +
+                iconBtn("week", "chevron-left", "上一周", "-7") +
                 b(
-                  "date",
-                  "<small>" +
-                    wd(d) +
-                    "</small><strong>" +
-                    Number(d.slice(8)) +
-                    '</strong><i class="' +
-                    (S.tasks.some((x) => x.date === d) ? "has" : "") +
-                    '"></i>',
-                  d === selected ? "picked" : d === day() ? "today" : "",
-                  d,
-                ),
-            ) +
-            "</div>",
+                  "pickDay",
+                  selected.slice(0, 4) +
+                    " 年 " +
+                    Number(selected.slice(5, 7)) +
+                    " 月 " +
+                    I("chevron-down", 15),
+                ) +
+                b("date", "今天", "link", day()) +
+                iconBtn("week", "chevron-right", "下一周", "7") +
+                '</div><div class="week">' +
+                list(
+                  Array.from({ length: 7 }, (_, i) => day(i, start)),
+                  (d) =>
+                    b(
+                      "date",
+                      "<small>" +
+                        wd(d) +
+                        "</small><strong>" +
+                        Number(d.slice(8)) +
+                        '</strong><i class="' +
+                        (S.tasks.some((x) => x.date === d) ? "has" : "") +
+                        '"></i>',
+                      d === selected ? "picked" : d === day() ? "today" : "",
+                      d,
+                    ),
+                ) +
+                "</div>"),
         ) +
         head(
           md(selected) + " · " + (xs.length ? progress(xs) + " 完成" : "计划"),
@@ -635,19 +610,11 @@ function plan() {
         ) +
         (S.timer ? btn("focus", "timer", "继续查看专注计时", "", "wide soft") : "") +
         (late().length
-          ? btn(
-              "delay",
-              "calendar-arrow-down",
-              "顺延全部逾期任务（" + late().length + "）",
-              "",
-              "soft wide",
-            )
+          ? btn("delay", "calendar-arrow-down", "顺延全部逾期任务（" + late().length + "）", "", "soft wide")
           : "") +
         (xs.some((t) => !t.done)
           ? btn("tomorrow", "move-right", "将当天未完成任务移到次日", "", "soft wide")
           : "") +
-        head("每周复盘") +
-        weekCard() +
         head("计划工具") +
         panel(
           row("starter", "calendar-days", "新手七天计划", "预览并选定开始日期") +
@@ -747,14 +714,7 @@ Object.assign(act, {
           btn("finishTask", "check", x.done ? "撤销完成" : "完成任务", id),
           btn("focus", "timer", "专注", id, "soft"),
         ) +
-        (val("notes", x.ref)
-          ? btn("practiceNew", "chart-column", "记录换题结果", x.ref, "wide soft")
-          : "") +
-        head("关联笔记", more("fromTask", "写笔记", id, "plus")) +
-        list(
-          S.notes.filter((n) => n.task === id || n.id === x.ref),
-          noteRow,
-        ) +
+        btn("fromTask", "notebook-pen", "写笔记", id, "soft wide") +
         btn("task", "square-pen", "编辑任务", id, "soft wide"),
     );
   },
@@ -768,7 +728,7 @@ Object.assign(act, {
     dismiss();
     act.toggle(id);
   },
-  fromTask: (id) => noteEdit("", { task: id, path: val("tasks", id).path }),
+  fromTask: (id) => noteEdit("", { path: val("tasks", id).path }),
   stopSeries: (id) => {
     let t = val("tasks", id);
     if (confirm("取消此日期后同组尚未完成的任务？")) {
@@ -861,12 +821,11 @@ Object.assign(act, {
       },
     ),
 });
-
 const parentOf = (p) => p.split("/").slice(0, -1).join("/");
 const noteRow = (n) =>
   row(
     "card",
-    n.kind === "错题" ? "clipboard-pen" : n.path === "收集箱" ? "inbox" : n.pin ? "pin" : "file-text",
+    n.path === "收集箱" ? "inbox" : n.pin ? "pin" : "file-text",
     (n.pin ? "↑ " : "") + E(n.title),
     E(n.path.replaceAll("/", " › ")) + " · " + md(n.date),
     n.id,
@@ -875,28 +834,20 @@ const noteRow = (n) =>
   );
 const matching = () =>
   S.notes
-    .filter(
-      (n) =>
-        isIn(n.path, branch) &&
-        {
-          全部: true,
-          收藏: n.star,
-          错题: n.kind === "错题",
-          待复习: n.due && n.due <= day(),
-          已掌握: n.status === "已掌握",
-        }[filter] &&
-        queryMatch(n),
-    )
+    .filter((n) => isIn(n.path, branch) && (filter === "全部" || n.star) && queryMatch(n))
     .sort((a, b) => Number(!!b.pin) - Number(!!a.pin));
 function results() {
   const folders = S.folders.filter((p) => parentOf(p) === branch);
   const show = !query && filter === "全部";
   let ns = matching();
   return (
-    collectionTip() +
-    filteredReview(ns) +
     (show
-      ? head(branch ? "子目录" : "我的目录", more("folderNew", "新建", "", "plus")) +
+      ? (folders.length || !parentOf(branch)
+          ? head(
+              parentOf(branch) ? "原有子目录" : branch ? "二级目录" : "一级目录",
+              parentOf(branch) ? "" : more("folderNew", "新建", "", "plus"),
+            )
+          : "") +
         '<div class="folders">' +
         list(folders, (p) =>
           b(
@@ -945,12 +896,25 @@ function results() {
 }
 function library() {
   return (
-    title("知识库", iconBtn("note", "plus", "新建笔记", "", "add")) +
+    title(
+      "知识库",
+      '<div class="tools">' +
+        btn("wordMenu", "download", "Word", "", "link") +
+        iconBtn(
+          "filter",
+          "star",
+          filter === "收藏" ? "显示全部" : "我的收藏",
+          filter === "收藏" ? "全部" : "收藏",
+          "icon " + (filter === "收藏" ? "on" : ""),
+        ) +
+        iconBtn("note", "plus", "新建笔记", "", "add") +
+        "</div>",
+    ) +
     '<div class="search">' +
     I("search") +
     '<input type="search" id="search" value="' +
     E(query) +
-    '" placeholder="搜索笔记，空格分隔关键词">' +
+    '" placeholder="搜索标题、正文、备注">' +
     iconBtn("browseTags", "tags", "按标签筛选") +
     "</div>" +
     (branch
@@ -960,10 +924,10 @@ function library() {
         '<strong class="grow">' +
         E(branch.replaceAll("/", " › ")) +
         "</strong>" +
-        (branch !== "收集箱" ? iconBtn("folderEdit", "ellipsis", "管理目录") : "") +
+        (branch !== "收集箱" ? btn("folderEdit", "pen-line", "重命名", "", "link") : "") +
         "</div>"
       : "") +
-    chips(["全部", "收藏", "错题", "待复习", "已掌握"], filter, "filter") +
+    (filter === "收藏" ? b("filter", "我的收藏 ×", "soft", "全部") : "") +
     '<div id="results">' +
     results() +
     "</div>"
@@ -972,19 +936,25 @@ function library() {
 function folderForm(edit) {
   let base = edit ? parentOf(branch) : branch;
   modal(
-    edit ? "管理目录" : "新建目录",
-    field("目录名称", "title", edit ? branch.split("/").pop() : "", "text", 'required maxlength="30"') +
-      select(
-        "上级目录",
-        "base",
-        [["", "顶层目录"], ...sortedFolders().filter((p) => !edit || !isIn(p, branch))],
-        base,
-      ) +
-      (edit ? btn("folderDelete", "trash-2", "删除目录", "", "red soft wide") : "") +
-      end(),
+    edit ? "重命名目录" : base ? "新建二级目录" : "新建一级目录",
+    '<div class="folderLocation"><i class="tile c0">' +
+      I("folder") +
+      "</i><span><small>所在位置</small><strong>" +
+      E(base.replaceAll("/", " › ") || "知识库") +
+      "</strong></span></div>" +
+      field("目录名称", "title", edit ? branch.split("/").pop() : "", "text", 'required maxlength="30"') +
+      '<div class="foot">' +
+      (edit ? btn("folderDelete", "trash-2", "删除目录", "", "red soft") : "") +
+      '<button type="submit" class="primary">' +
+      (edit ? "保存名称" : "创建目录") +
+      "</button></div>",
     (v) => {
-      const name = (v.base ? v.base + "/" : "") + v.title;
-      if (v.title.includes("/") || v.title.includes("\\") || (S.folders.includes(name) && name !== branch))
+      const name = (base ? base + "/" : "") + v.title;
+      if (
+        v.title.includes("/") ||
+        v.title.includes("\\") ||
+        (S.folders.includes(name) && (!edit || name !== branch))
+      )
         return toast("名称重复或含路径分隔符");
       if (edit) moveFolder(name);
       else S.folders.push(name);
@@ -995,15 +965,15 @@ function folderForm(edit) {
 }
 function moveFolder(dest) {
   let rep = (p) => (isIn(p, branch) ? (dest ? dest + p.slice(branch.length) : "收集箱") : p);
+  if (memPath) memPath = rep(memPath);
   S.folders = dest ? S.folders.map(rep) : S.folders.filter((p) => !isIn(p, branch));
-  for (let o of [...S.notes, ...S.trash, ...S.tasks, ...S.logs, ...(S.timer ? [S.timer] : [])])
+  for (let o of [...S.notes, ...S.trash, ...S.cards, ...S.tasks, ...S.logs, ...(S.timer ? [S.timer] : [])])
     o.path = rep(o.path || "收集箱");
 }
 const linkify = (s) =>
   E(s).replace(
     /https?:\/\/[^\s<>"'，。；！、）]+/gi,
-    (url) =>
-      '<a href="' + url + '" target="_blank" rel="noopener">' + url + I("arrow-up-right", 13) + "</a>",
+    (url) => '<a href="' + url + '" target="_blank" rel="noopener">' + url + I("arrow-up-right", 13) + "</a>",
   );
 function rich(n) {
   let used = new Set(),
@@ -1011,19 +981,20 @@ function rich(n) {
       used.add(i);
       return n.images[i] ? '<img data-a="zoom" alt="笔记附图" src="' + E(n.images[i]) + '">' : "";
     };
-  let body = E(n.body)
-    .replace(/^## (.*)$/gm, '<strong class="bigTitle">$1</strong>')
-    .replace(/\*\*([^\n]+?)\*\*/g, "<b>$1</b>")
-    .replace(/==([^\n]+?)==/g, "<mark>$1</mark>")
-    .replace(/~~([^~\n]+)~~/g, '<span class="accent">$1</span>')
-    .replace(/!\[截图\]\((\d+)\)/g, (_, i) => pic(+i - 1));
+  const body = n.body
+    .split("\n")
+    .map((line) =>
+      line.startsWith("## ")
+        ? '<strong class="bigTitle">' + inlineParts(line.slice(3), htmlRun, pic) + "</strong>"
+        : inlineParts(line, htmlRun, pic),
+    )
+    .join("\n");
   return "<article>" + body + list(n.images, (_, i) => (used.has(i) ? "" : pic(i))) + "</article>";
 }
 function card(id) {
-  let n = val("notes", id),
-    task = val("tasks", n.task) || S.tasks.find((t) => t.ref === id);
+  const n = val("notes", id);
   modal(
-    E(n.kind || "笔记"),
+    "笔记",
     '<div class="row">' +
       tag(n.path, tone(n.path)) +
       "<div>" +
@@ -1039,49 +1010,24 @@ function card(id) {
           .filter(Boolean),
         (k) => b("tagSearch", "#" + E(k), "tagLink", k),
       ) +
-      (n.reason ? tag("错因 · " + n.reason, 3) : "") +
       rich(n) +
-      (n.source ? under("来源　" + linkify(n.source)) : "") +
-      (task ? row("taskDetail", "list-checks", E(task.title), "关联任务", task.id) : "") +
-      under(E(n.status || "未复习") + " · " + (n.due ? "下次复习 " + dateText(n.due) : "未安排复习")) +
-      pair(btn("editNote", "pen-line", "编辑", id, "soft"), btn("begin", "layers", "立即复习", id)) +
-      pair(
-        btn("schedule", "calendar-plus", "复习日期", id, "soft"),
-        btn("noteTask", "list-plus", "安排任务", id, "soft"),
-      ) +
-      compareEntry(n) +
-      practiceCard(n) +
+      (n.remark ? head("备注") + rich({ body: n.remark, images: [] }) : "") +
+      pair(btn("editNote", "pen-line", "编辑", id), btn("singleWord", "download", "导出 Word", id, "soft")) +
       related(n),
   );
 }
 function noteEdit(id = "", pref = {}, draft = null) {
   let n = val("notes", id) || {
     path: (page === "library" && branch) || "收集箱",
-    kind: "学习笔记",
     ...pref,
   };
   if (draft) n = { ...n, ...draft.values, images: draft.images };
   draftPics = [...(n.images || [])];
   modal(
-    id ? "编辑笔记" : n.kind === "错题" ? "整理错题" : "新建笔记",
-    field(
-      "标题或回忆问题",
-      "title",
-      n.title,
-      "text",
-      'required maxlength="400" placeholder="写个标题，方便下次回忆"',
-    ) +
-      pair(
-        folderField(n.path),
-        select("类型", "kind", ["学习笔记", "错题", "素材", "知识卡", "资源", "岗位"], n.kind),
-      ) +
-      '<div id="reason" ' +
-      (n.kind === "错题" ? "" : "hidden") +
-      ">" +
-      field("错因", "reason", n.reason, "text", 'placeholder="如分母找错、读漏条件"') +
-      "</div>" +
+    id ? "编辑笔记" : "新建笔记",
+    field("标题", "title", n.title, "text", 'required maxlength="400" placeholder="写个标题，方便下次回忆"') +
+      folderField(n.path) +
       '<div class="templates">' +
-      list(Object.keys(formats), (k) => b("template", E(k), "link", k)) +
       '<small id="draftHint">草稿自动保存</small></div>' +
       '<div class="toolbar">' +
       list(
@@ -1100,35 +1046,16 @@ function noteEdit(id = "", pref = {}, draft = null) {
       b("preview", "预览", "link") +
       "</div>" +
       '<textarea name="body" id="body" placeholder="' +
-      (n.kind === "错题"
-        ? "添加截图，写下正确思路和下次要检查的步骤…"
-        : "写点什么，或插入截图。选中文字后点工具栏可添加样式…") +
+      "写点什么，或插入截图。选中文字后点工具栏可添加样式…" +
       '">' +
       E(n.body) +
       '</textarea><div id="preview" hidden></div><div id="pics"></div>' +
-      reviewFields(n) +
+      area("备注", "remark", n.remark, "补充说明，也可以搜索") +
       field("标签", "tags", n.tags, "text", 'placeholder="如 #易错 #公式"') +
-      field("来源或课程链接", "source", n.source, "text", 'placeholder="https://…"') +
-      select(
-        "关联任务",
-        "task",
-        [
-          ["", "无"],
-          ...S.tasks
-            .filter((t) => t.id === n.task || Math.abs(diff(t.date)) <= 30)
-            .sort(byDate("date"))
-            .map((t) => [t.id, md(t.date) + " · " + t.title]),
-        ],
-        n.task,
-      ) +
-      dateField("下次复习（留空则不排期）", "due", n.due, true) +
-      pair(b("setDue", "明天复习", "soft", "1"), b("setDue", "暂不安排", "soft", "")) +
       end("notes", id, "保存笔记"),
     (v) => {
       if (el("photo").disabled) return toast("图片处理中，请稍候");
-      if (!v.body && !draftPics.length && !v.source) return toast("请填写正文、来源或添加图片");
-      if (!draftPics.length) v.mask = "0";
-      if (v.kind !== "错题") v.reason = "";
+      if (!v.body && !draftPics.length && !v.remark) return toast("请填写正文、备注或添加图片");
       const next = {
         ...n,
         ...v,
@@ -1149,19 +1076,13 @@ function noteEdit(id = "", pref = {}, draft = null) {
   );
   el("editor").dataset.noteId = id;
   el("editor").dataset.weekStart = n.weekStart || "";
-  if (pref.kind === "错题" && !id) el("editor").elements.due.value = day(1);
   thumbs();
 }
 function thumbs() {
-  maskPreview();
   el("pics").innerHTML = list(
     draftPics,
     (src, i) =>
-      '<span><img src="' +
-      E(src) +
-      '" data-a="zoom">' +
-      iconBtn("deletePic", "x", "移除图片", i) +
-      "</span>",
+      '<span><img src="' + E(src) + '" data-a="zoom">' + iconBtn("deletePic", "x", "移除图片", i) + "</span>",
   );
   if (!el("preview").hidden) el("preview").innerHTML = rich({ body: el("body").value, images: draftPics });
 }
@@ -1202,7 +1123,6 @@ async function compress(file) {
 }
 document.addEventListener("change", async (e) => {
   let f = e.target;
-  if (f.name === "kind" && el("reason")) el("reason").hidden = f.value !== "错题";
   if (f.name === "type" && el("editor").elements.to && !val("goals", el("editor").dataset.id)) {
     let form = f.form.elements;
     if (form.date.value && f.value !== "阶段计划")
@@ -1259,7 +1179,7 @@ Object.assign(act, {
   folderNew: () => folderForm(false),
   folderEdit: () => folderForm(true),
   folderDelete: () => {
-    if (confirm("删除当前目录和所有子目录？其中的笔记和任务会移到收集箱。")) {
+    if (confirm("删除当前目录和所有子目录？其中的笔记、卡片和任务会移到收集箱。")) {
       moveFolder("");
       branch = parentOf(branch);
       commit("已移至收集箱");
@@ -1274,7 +1194,7 @@ Object.assign(act, {
   },
   note: () => noteEdit(),
   editNote: (id) => noteEdit(id),
-  wrong: () => noteEdit("", { kind: "错题", path: S.folders.includes("错题总结") ? "错题总结" : "收集箱" }),
+  toMemory: () => go("memory"),
   zoom: (_, e) => {
     el("zoom").hidden = false;
     $("#zoom img").src = e.src;
@@ -1299,7 +1219,6 @@ Object.assign(act, {
     thumbs();
   },
   deletePic: (i) => {
-    if (+i === 0) el("editor").elements.mask.value = "0";
     draftPics.splice(+i, 1);
     el("body").value = el("body").value.replace(/!\[截图\]\((\d+)\)/g, (s, k) =>
       +k === +i + 1 ? "" : +k > +i + 1 ? "![截图](" + (k - 1) + ")" : s,
@@ -1307,27 +1226,6 @@ Object.assign(act, {
     el("editor").dataset.dirty = 1;
     draftLater();
     thumbs();
-  },
-  setDue: (v) => {
-    el("editor").elements.due.value = v ? day(+v) : "";
-    el("editor").dataset.dirty = 1;
-    draftLater();
-  },
-  schedule: (id) => {
-    let n = val("notes", id);
-    modal(
-      "复习日期",
-      dateField("下次复习（留空取消）", "due", n.due || day(1), true) + end(),
-      (v) => {
-        n.due = v.due;
-        commit("复习安排已更新");
-      },
-      () => card(id),
-    );
-  },
-  noteTask: (id) => {
-    let n = val("notes", id);
-    taskEdit("", { title: "复习 · " + n.title.slice(0, 80), path: n.path, ref: id });
   },
 });
 for (let k of ["pin", "star"])
@@ -1338,58 +1236,6 @@ for (let k of ["pin", "star"])
     render();
     card(id);
   };
-
-function review() {
-  const d = due(),
-    future = S.notes.filter((n) => n.due > day()).sort(byDate("due")),
-    completed = S.reviews.filter((x) => x.date === day()).length;
-  return (
-    '<div class="row reviewInfo"><small>今天已复习 ' +
-    completed +
-    " 次</small>" +
-    btn("record", "history", "复习记录", "", "link") +
-    "</div>" +
-    '<section class="deck"><div>' +
-    I("layers", 22) +
-    " 今日待复习</div><strong>" +
-    d.length +
-    " <small>条</small></strong>" +
-    (d.length ? btn("begin", "play", "开始复习") : btn("go", "book-open", "从知识库选择", "library")) +
-    "</section>" +
-    weakNotes() +
-    head("今日队列") +
-    panel(d.length ? list(d, noteRow) : no("没有待复习的笔记")) +
-    head("接下来") +
-    panel(
-      future.length
-        ? list(future, (n) =>
-            row("card", "calendar-days", E(n.title), dateText(n.due), n.id, tag(n.status || "待复习", 1)),
-          )
-        : row("go", "calendar-plus", "安排复习", "打开一篇笔记，设置复习日期", "library"),
-    ) +
-    under(
-      "首次没记住的笔记保留在今天的队列，再试一次后改到明天。有点模糊就明天看。当天新笔记先隔一天，隔天能回忆起来再逐步延至 3、7、15、30 天。",
-    )
-  );
-}
-// Advance at most once per local day. A same-day retry after a lapse
-// should stay close, even if it succeeds.
-function nextReview(n, i) {
-  const todayHistory = S.reviews.filter((r) => r.ref === n.id && r.date === day());
-  const lapse = todayHistory.some((r) => r.status === marks[0]);
-  if (i === 0) return { days: lapse ? 1 : 0, level: 0 };
-  if (i === 1) return { days: 1, level: Math.max(0, n.level - 1) };
-  if (lapse) return { days: 1, level: 1 };
-  if (todayHistory.length) {
-    return { days: Math.max(1, n.due ? diff(n.due) : 1), level: n.level };
-  }
-  const step = n.level === 0 && n.date < day() ? 1 : n.level;
-  return { days: [1, 3, 7, 15, 30][Math.min(4, step)], level: Math.min(4, step + 1) };
-}
-function reviewLabel(n, i) {
-  const gap = nextReview(n, i).days;
-  return gap === 0 ? "今天再看" : gap === 1 ? "明天" : gap + " 天后";
-}
 function elapsed(t) {
   return t.seconds + (t.start ? Math.max(0, Math.floor((Date.now() - t.start) / 1000)) : 0);
 }
@@ -1468,7 +1314,7 @@ function logEdit(id, t) {
         if (task && v.done) task.done = true;
       }
       if (!id && !t) o.sourceType = "manual";
-      if (page === "learn" && learnTab === "记录") {
+      if (page === "learn") {
         if ((logPeriod === "今天" && v.date !== day()) || (logPeriod === "本周" && v.date < monday(day())))
           logPeriod = "全部日期";
         if (logSource !== "全部来源" && logSource !== logType(o)) logSource = "全部来源";
@@ -1480,30 +1326,6 @@ function logEdit(id, t) {
   );
 }
 Object.assign(act, {
-  begin: (id) => {
-    queue = id ? [id] : due().map((n) => n.id);
-    present(false);
-  },
-  reveal: () => present(true),
-  grade: (i) => {
-    let n = val("notes", queue.shift());
-    const next = nextReview(n, +i);
-    n.due = day(next.days);
-    n.level = next.level;
-    n.status = marks[+i];
-    S.reviews.unshift({
-      id: uid(),
-      ref: n.id,
-      title: n.title,
-      date: day(),
-      status: n.status,
-      prompt: n.prompt || "",
-      answer: response,
-    });
-    save();
-    render();
-    present(false);
-  },
   focus: (id) => {
     if (S.timer) {
       timer();
@@ -1571,15 +1393,7 @@ function stats() {
   return (
     sub("学习统计") +
     panel(
-      row(
-        "practiceReport",
-        "chart-column",
-        "外部练习复盘",
-        "按考试看近 14 天的独立答对和蒙对数",
-        "",
-        "",
-        2,
-      ),
+      row("practiceReport", "chart-column", "外部练习复盘", "按考试看近 14 天的独立答对和蒙对数", "", "", 2),
     ) +
     chips(["近 7 天", "近 30 天"], span === 7 ? "近 7 天" : "近 30 天", "span") +
     panel(
@@ -1600,7 +1414,7 @@ function stats() {
         under(md(days[0]) + " — 今天 · 点击柱子查看记录") +
         pair(
           tag("任务 " + progress(tasks), 1),
-          tag("复习 " + S.reviews.filter((x) => days.includes(x.date)).length + " 次", 2),
+          tag("笔记 " + S.notes.filter((x) => days.includes(x.date)).length + " 篇", 2),
         ),
     ) +
     head("时间分布", more("log", "补记", "", "plus")) +
@@ -1630,8 +1444,8 @@ function stats() {
           sum(S.logs, "min") +
           " 分钟 · " +
           new Set(S.logs.map((x) => x.date)).size +
-          " 天 · 已掌握 " +
-          S.notes.filter((n) => n.status === marks[2]).length +
+          " 天 · 笔记 " +
+          S.notes.length +
           " 篇",
       ) + row("allLogs", "history", "全部学习记录", "共 " + S.logs.length + " 条"),
     )
@@ -1721,7 +1535,6 @@ function me() {
     panel(
       row("go", "flag", "考试与报考", "倒计时、岗位、节点和成绩", "exam") +
         row("practiceReport", "chart-column", "练习复盘", "在其他 App 刷题，这里只记结果", "", "", 2) +
-        row("resources", "bookmark", "资源收藏", "公众号、老师和课程链接", "", "", 1) +
         row("starter", "calendar-days", "新手七天计划", "", "", "", 2),
     ) +
     head("应用设置") +
@@ -1730,7 +1543,7 @@ function me() {
         row("profile", "moon", "外观与昵称", S.theme, "", "", 2) +
         row("go", "database", "数据备份与导出", "恢复备份 · 导出 Markdown", "backup", "", "1") +
         row("recycle", "archive-restore", "笔记回收站", S.trash.length + " 篇，可恢复图片与正文") +
-        row("about", "sailboat", "关于知岸", "安卓个人版 0.5.0"),
+        row("about", "sailboat", "关于知岸", "安卓个人版 0.6.0"),
     )
   );
 }
@@ -1788,15 +1601,6 @@ Object.assign(act, {
       path: "个人心得/报考经验",
       body: "单位与地点：\n职位代码：\n学历与专业：\n招录人数：\n考试科目：\n服务期：\n咨询电话：\n待确认：",
     }),
-  resources: () => {
-    if (S.folders.includes("资源收藏")) act.folder("资源收藏");
-    else {
-      filter = "全部";
-      query = "";
-      branch = "";
-      go("library");
-    }
-  },
   profile: () =>
     modal(
       "外观与昵称",
@@ -1811,7 +1615,7 @@ Object.assign(act, {
   notify: () =>
     modal(
       "每日提醒",
-      under("每天汇总待办任务、到期复习和近期报考节点。受系统省电影响，通知可能延后。") +
+      under("每天汇总待办任务和近期报考节点。受系统省电影响，通知可能延后。") +
         check("开启通知", "enabled", S.notify) +
         field("提醒时间", "time", S.notify || "08:00", "time", "required") +
         end(),
@@ -1823,7 +1627,7 @@ Object.assign(act, {
     ),
   about: () =>
     modal(
-      "知岸 · 0.5.0",
+      "知岸 · 0.6.0",
       under("为个人备考设计的离线学习手帐。无需账号，不联网，不自动同步。") +
         under(
           "在其他应用中分享文字或图片给知岸，可自动存入收集箱，单次最多 12 张。长按手机桌面添加知岸小组件，查看目标和待办。",
@@ -1832,17 +1636,14 @@ Object.assign(act, {
         under("图标来自 Lucide，许可随应用附带。"),
     ),
 });
-
 function backup() {
   return (
     sub("数据备份与导出") +
     head("我的数据") +
     panel(
-      under(
-        S.notes.length + " 篇笔记 · " + S.tasks.length + " 项任务 · " + S.exams.length + " 个考试目标",
-      ) +
-        row("export", "download", "完整备份", "JSON · 含壁纸、图片、计划、复习记录与回收站") +
-        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.5 版备份", "", "", 1) +
+      under(S.notes.length + " 篇笔记 · " + S.tasks.length + " 项任务 · " + S.exams.length + " 个考试目标") +
+        row("export", "download", "完整备份", "JSON · 含壁纸、图片、计划、记忆卡片与回收站") +
+        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.6 版备份", "", "", 1) +
         row("markdown", "file-text", "导出 Markdown", "全部笔记，含内嵌图片", "", "", 2),
     ) +
     under(
@@ -1894,13 +1695,14 @@ function* parts(kind) {
           (n.missedText || "无") +
           "\n\n";
       if (n.prompt) yield "自测问题　" + n.prompt + "\n\n";
+      if (n.remark) yield "备注　" + n.remark + "\n\n";
       yield (n.source || "") + "\n\n---\n\n";
     }
     return;
   }
-  const { notes, trash, ...details } = S;
+  const { notes, trash, cards, ...details } = S;
   yield JSON.stringify({ ...details, timer: null }).slice(0, -1);
-  for (const [key, collection] of Object.entries({ notes, trash })) {
+  for (const [key, collection] of Object.entries({ notes, trash, cards })) {
     yield ',"' + key + '":[';
     for (let i = 0; i < collection.length; i++) {
       const { images, ...meta } = collection[i];
@@ -1913,6 +1715,7 @@ function* parts(kind) {
   yield "}";
 }
 function writeExport() {
+  if (exportKind === "docx") return writeWord();
   if (!exportKind) return false;
   let kind = exportKind;
   exportKind = "";
@@ -1956,9 +1759,26 @@ function valid(s) {
     (s.notify && !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.notify))
   )
     return false;
-  for (let k of ["notes", "trash", "practices", "tasks", "reviews", "logs", "goals", "exams", "events"]) {
+  for (let k of [
+    "notes",
+    "trash",
+    "cards",
+    "practices",
+    "tasks",
+    "reviews",
+    "logs",
+    "goals",
+    "exams",
+    "events",
+  ]) {
     if (!Array.isArray(s[k])) return false;
-    let ids = new Set(k === "trash" ? s.notes.map((x) => x.id) : []);
+    let ids = new Set(
+      k === "cards"
+        ? [...s.notes, ...s.trash].map((x) => x.id)
+        : k === "trash"
+          ? s.notes.map((x) => x.id)
+          : [],
+    );
     for (let o of s[k]) {
       if (
         !o ||
@@ -1970,19 +1790,28 @@ function valid(s) {
       )
         return false;
       ids.add(o.id);
+      if (
+        k === "cards" &&
+        (!str(o.path) ||
+          !str(o.body) ||
+          !Number.isInteger(o.split) ||
+          o.split < 0 ||
+          o.split > o.images?.length)
+      )
+        return false;
       if (k === "practices" && !validPractice(o)) return false;
       if (["logs", "tasks", "notes", "trash"].includes(k) && !str(o.path)) return false;
       if (
-        (k === "notes" || k === "trash") &&
+        (k === "notes" || k === "trash" || k === "cards") &&
         (!str(o.body) ||
-          ["firstAnswer", "revisedAnswer", "pointsText", "firstMiss", "missedText", "origin"].some(
+          ["remark", "firstAnswer", "revisedAnswer", "pointsText", "firstMiss", "missedText", "origin"].some(
             (key) => o[key] !== undefined && !str(o[key]),
           ) ||
           (o.mask !== undefined && (!Number.isInteger(+o.mask) || +o.mask < 0 || +o.mask > 100)) ||
           !Array.isArray(o.images) ||
-          o.images.some((u) => !str(u) || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u)) ||
+          o.images.some((u) => !str(u) || !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(u)) ||
           (o.due && !date(o.due)) ||
-          !Number.isInteger(o.level) ||
+          (k !== "cards" && !Number.isInteger(o.level)) ||
           o.level < 0 ||
           o.level > 4)
       )
@@ -1991,7 +1820,7 @@ function valid(s) {
       if (k === "goals" && !date(o.to)) return false;
       for (let [key, v] of Object.entries(o))
         if (
-          (key !== "images" || (k !== "notes" && k !== "trash")) &&
+          (key !== "images" || (k !== "notes" && k !== "trash" && k !== "cards")) &&
           !["string", "number", "boolean"].includes(typeof v)
         )
           return false;
@@ -2024,7 +1853,9 @@ function restore(s) {
     under(
       "这份备份含 " +
         s.notes.length +
-        " 篇笔记、回收站 " +
+        " 篇笔记、" +
+        s.cards.length +
+        " 张记忆卡片、回收站 " +
         s.trash.length +
         " 篇、" +
         s.tasks.length +
@@ -2032,9 +1863,12 @@ function restore(s) {
     ) + pair(b("dismiss", "取消", "soft"), b("restore", "覆盖并恢复", "primary")),
   );
   act.restore = () => {
+    memPath = "";
+    missedOnly = false;
+    memOrder = "最新导入";
     s.timer = null;
     s.notify = "";
-    const tx = save([...s.notes, ...s.trash], [], true, s);
+    const tx = save([...s.notes, ...s.trash, ...s.cards], [], true, s);
     modal("正在恢复", under("正在写入本机数据，请稍候…"));
     tx.oncomplete = () => {
       S = s;
@@ -2042,7 +1876,6 @@ function restore(s) {
       filter = "全部";
       selected = day();
       learnTab = "专注";
-      weekOffset = 0;
       logSource = "全部来源";
       logPeriod = "全部日期";
       planMode = "日程";
@@ -2108,26 +1941,6 @@ document.addEventListener("visibilitychange", () => {
   else tick();
 });
 window.addEventListener("pagehide", persistDraft);
-
-const formats = {
-  知识点: "## 适用条件\n\n## 核心方法\n\n## 例子\n\n## 易混点\n",
-  错题: "## 当时怎么想的\n\n## 错在什么地方\n\n## 正确步骤\n\n## 下次先检查\n",
-  申论素材: "## 主题\n\n## 现象与原因\n\n## 可行的对策\n\n## 可引用的事实\n",
-  课程: "## 本节要点\n\n## 没听懂的地方\n\n## 下次练习\n",
-};
-act.template = (t) => {
-  const f = el("body");
-  if (f.hidden) act.preview();
-  if (f.value.trim() && !confirm("把模板添加到正文末尾？已有内容会保留。")) return;
-  f.value += (f.value ? "\n\n" : "") + formats[t];
-  if (t === "错题") {
-    el("editor").elements.kind.value = t;
-    el("reason").hidden = false;
-  }
-  el("editor").dataset.dirty = "1";
-  draftLater();
-  f.focus();
-};
 const weekNumbers = (d, offset = 0) => {
   const start = day(offset * 7, monday(d)),
     stop = day(6, start);
@@ -2137,7 +1950,6 @@ const weekNumbers = (d, offset = 0) => {
     stop,
     tasks: S.tasks.filter(between),
     mins: sum(S.logs.filter(between), "min"),
-    rev: S.reviews.filter(between).length,
   };
 };
 function weekCard() {
@@ -2147,7 +1959,7 @@ function weekCard() {
       "summary",
       "chart-column",
       "本周小结",
-      "完成 " + progress(w.tasks) + " 项 · 学习 " + w.mins + " 分钟 · 复习 " + w.rev + " 次",
+      "完成 " + progress(w.tasks) + " 项 · 学习 " + w.mins + " 分钟",
       "0",
       "",
       "2",
@@ -2182,7 +1994,7 @@ act.summary = (v) => {
       progress(w.tasks) +
       " 项</h3>" +
       bar(pct(w.tasks)) +
-      under("学习 " + w.mins + " 分钟　·　复习 " + w.rev + " 次") +
+      under("学习 " + w.mins + " 分钟") +
       list(
         Object.entries(counts),
         ([k, ts]) => '<p class="row">' + E(k) + "<span>" + progress(ts) + "</span></p>",
@@ -2207,15 +2019,11 @@ act.weekNote = (v) => {
       progress(w.tasks) +
       " 项任务，学习 " +
       w.mins +
-      " 分钟，复习 " +
-      w.rev +
-      " 次。\n\n## 还没完成\n" +
+      " 分钟。\n\n## 还没完成\n" +
       (list(
         w.tasks.filter((t) => !t.done),
         (t) => "• " + t.title + "\n",
       ) || "无\n") +
-      "\n## 下次重点\n" +
-      (list(weeklyGaps(w), (x) => "• " + x.n.title + " · " + x.reason + "\n") || "\n") +
       "\n## 哪种方法有效\n\n## 下周重点\n",
   });
 };
@@ -2240,11 +2048,7 @@ function monthCalendar(month) {
           "<strong>" +
             Number(date.slice(8)) +
             "</strong>" +
-            (mins
-              ? "<small>" + mins + "m</small>"
-              : ts.length
-                ? "<small>" + progress(ts) + "</small>"
-                : ""),
+            (mins ? "<small>" + mins + "m</small>" : ts.length ? "<small>" + progress(ts) + "</small>" : ""),
           (mins ? "checked " : "") + (date === day() ? "thisDay" : ""),
           date,
         );

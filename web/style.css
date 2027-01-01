@@ -2404,3 +2404,24 @@ nav button.current i {
     font-size: 13px;
   }
 }
+
+/* Directories, month view and recall cards */
+.directories {gap:12px;margin:8px 0 16px}
+.directories label {min-width:0;flex:1;margin:0}
+.directories select {text-overflow:ellipsis;border-radius:14px;background-color:var(--dim)}
+.calendarSwitch {display:flex;justify-content:flex-end}
+.planGrid .chosen {background:var(--green);color:var(--panel)}
+.planGrid .chosen small {color:inherit}
+.memoryTools {display:flex;align-items:center;gap:6px;margin:10px 0}
+.memoryTools select {width:auto;margin:0 0 0 auto;font-size:13px}
+.memoryTools button {border-radius:20px;padding:8px 10px;font-size:13px}
+.memoryTools .active {background:var(--green);color:var(--panel)}
+.flash {margin-top:14px;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.flash article {margin:12px 0 20px;font-size:17px;line-height:1.75}
+.flash .answer {border-top:1px solid var(--line)}
+.flash .answer article {font-size:16px}
+.flash .tag {white-space:normal}
+#journal {scroll-margin-top:40px}
+.folders .folder {border:1px solid var(--line);box-shadow:none}
+.folderLocation {display:flex;align-items:center;gap:12px;margin:14px 0;padding:14px;border-radius:16px;background:var(--dim)}
+.folderLocation strong {display:block}

@@ -6,7 +6,7 @@
 
 例如要改「学习 → 专注记录」的筛选，先读 `web/learning.js` 中的 `learn()` 和 `journal()`，再查找 `logSource`、`logPeriod` 以及对应的 `act` 处理函数。要改时长怎样入账，继续看 `web/app.js` 的 `startTimer()`、`elapsed()`、`logEdit()` 和 `act.finish`。对照 `tests/v5.py` 里暂停、重新加载和筛选的断言。
 
-1. `web/index.html` 给出页面容器、底栏、弹层和输入控件，按顺序加载六个脚本。它们共享同一全局作用域。最后由 `study.js` 末尾调用 `start()`。
+1. `web/index.html` 给出页面容器、底栏、弹层和输入控件，按顺序加载九个脚本。它们共享同一全局作用域。最后由 `study.js` 末尾调用 `start()`。
 2. `start()` 打开本机数据库，读取主状态 `S`、图片、壁纸和草稿，再调用 `render()`。当前页面由 `page` 表示。底栏顺序在 `web/content.js` 的 `tabs`。
 3. `b()` 等辅助函数输出带 `data-a`、`data-v` 的按钮。事件委托按动作名调用 `act` 中的函数。添加按钮时同时登记处理函数，用户输入在进入 HTML 前经 `E()` 转义。
 4. 导航走 `go()` 和 `goBack()`，弹层走 `modal()` 和关闭逻辑。注意记录来源页、滚动位置和筛选条件。验证系统返回、弹层返回和重复点底栏。
@@ -17,9 +17,11 @@
 | 文件 | 入口与职责 |
 | --- | --- |
 | `web/content.js` | 初始目录、入门计划、导航、`blank()` 默认值、`migrate()` 迁移旧空间 |
-| `web/app.js` | 主状态、路由、表单、首页、计划、知识库、复习排程、计时入账、考试、导出恢复。常用定位点有 `home`、`taskEdit`、`noteEdit`、`nextReview`、`valid` |
-| `web/learning.js` | 学习的三个子页、计时盘、专注记录、薄弱点统计和周复盘 |
-| `web/study.js` | 批量整理、回收站、分享收件、学习时间安排、回忆与练习、改写对照、兼容旧字段 |
+| `web/app.js` | 主状态、路由、表单、首页、计划、知识库、计时入账、考试、导出恢复。常用定位点有 `home`、`taskEdit`、`noteEdit`、`valid` |
+| `web/learning.js` | 学习页、计时盘、专注记录 |
+| `web/study.js` | 批量整理、回收站、分享收件、学习时间安排、外部练习、兼容旧字段 |
+| `web/memory.js` | 两级目录选择器、计划月历、问答列表、排序筛选与长按标记 |
+| `web/word.js` | 正文标记、OOXML 生成、解析、导入预览和事务写入。使用随包提供的 fflate 0.8.4 UMD 版 |
 | `web/appearance.js`、`web/style.css` | 配色、渐变点位、壁纸、明暗模式、安全区和屏幕适配 |
 | `web/icons.js`、`web/*.svg` | 内联图标和插画。替换时同步核对授权及打包清单 |
 | `android/MainActivity.java` | WebView 初始化、系统栏、返回键、文件选择、分享意图、JavaScript 桥、导出与外链 |
@@ -29,8 +31,8 @@
 ## 数据和兼容性
 
 - 数据库名 `zhian-data`，IndexedDB 版本 1，仓库名 `state`。应用版本、数据库版本、备份版本相互独立。
-- `v2` 对应主状态。常用集合有 `tasks`、`goals`、`notes`、`trash`、`practices`、`logs`、`reviews`、`exams` 和 `events`。进行中的专注保存在 `timer`。统计应使用已保存的记录。
-- `pic:<笔记 id>` 单独存图片，`wallpaper` 单独存壁纸，`draft` 是草稿。只改元数据时要保留图片。移动到回收站与永久删除要分别验证。
+- `v2` 对应主状态。常用集合有 `tasks`、`goals`、`notes`、`cards`、`trash`、`practices`、`logs`、`reviews`、`exams` 和 `events`。进行中的专注保存在 `timer`。统计应使用已保存的记录。
+- `pic:<笔记或卡片 id>` 单独存图片，`wallpaper` 单独存壁纸，`draft` 是草稿。只改元数据时要保留图片。移动到回收站与永久删除要分别验证。
 - 新增字段时依次检查 `blank()`、`upgrade()`、`migrate()`、`valid()`、`save()`、`writeExport()` 和 `restore()`。旧存档缺少新字段时给默认值。测试空库、旧库、导出再恢复、错误文件拒绝和草稿恢复。
 - Java 用 `loadDataWithBaseURL` 在 `https://appassets.androidplatform.net/` 下加载内置页面。随意改来源会使旧 IndexedDB 看起来为空。不要改包名、来源、库名或状态键，除非已做迁移。
 - 网页通过 `window.Zhian` 调原生接口，如 `sync`、`takeShare`、`openLink`、`append`、`writeFile`。桌面浏览器中该对象缺失。只给可信内置页面提供原生桥，外部链接交给系统浏览器，继续保持无网络权限。
@@ -51,29 +53,31 @@
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install playwright
+python -m pip install playwright python-docx
 python -m playwright install chromium
 python tests/verify.py
 python build.py
-python tests/verify.py build/ZhiAn-v0.5.0-debug.apk
-python tests/screens.py build/ZhiAn-v0.5.0-debug.apk build/preview.png
+python tests/verify.py build/ZhiAn-v0.6.0-debug.apk
+python tests/word.py build/ZhiAn-v0.6.0-debug.apk
+python tests/v6.py build/ZhiAn-v0.6.0-debug.apk
+python tests/screens.py build/ZhiAn-v0.6.0-debug.apk build/preview.png
 ```
 
 测试优先查找 PATH 中的 chromium，否则使用 Playwright 的浏览器。若 Linux 缺少浏览器动态库，可按 Playwright 提示安装系统依赖。测试用本地拦截的 example.test 和合成数据。生成的图片放在 `build/screens/` 或命令指定路径。不要使用 Python 的 `-O` 选项，测试依赖 assert。
 
-### 旧版本迁移回归
+### 版本迁移与 Word 测试
 
-将自己保留的历史 APK 放到仓库外，下例假定放在相邻的 `old-apks` 目录。第一个参数是旧包，第二个是待测包。没有旧包可以先跑上一节的两轮 verify。
+`tests/v6.py` 从 Git 提交 `129a47c` 读取 v0.5 页面，写入测试数据后换成新版 APK 中的 HTML。需要完整克隆历史。浅克隆先执行 `git fetch --unshallow`。测试覆盖旧笔记、三级路径、图片、主题、提醒摘要、同名段落标记和模拟 Android 文件桥。`tests/upgrade.py` 与 v3、v4、v5 只用于当时版本的界面，历史操作步骤参见旧提交。
 
-```sh
-python tests/upgrade.py ../old-apks/ZhiAn-v0.1.0.apk build/ZhiAn-v0.5.0-debug.apk
-python tests/v3.py ../old-apks/ZhiAn-v0.2.0.apk build/ZhiAn-v0.5.0-debug.apk
-python tests/v4.py ../old-apks/ZhiAn-v0.3.0.apk build/ZhiAn-v0.5.0-debug.apk
-python tests/v5.py ../old-apks/ZhiAn-v0.4.0.apk build/ZhiAn-v0.5.0-debug.apk
-```
+`tests/word.py` 用 python-docx 打开应用生成的真实文档，再修改标题、格式和插图并导回。测试生成的 `build/template.docx` 可作模板样本。Word 支持范围和选择导入的规则见[使用手册](USER_GUIDE.md)。
 
-四个脚本分别覆盖旧空间与草稿、批量整理与练习、主题与改写对照、导航与专注记录。它们在 Chromium 中切换 APK 内置 HTML，复用同一来源。不能代替安卓实际覆盖安装。
+### 数据格式
 
-### 本次接手验证
+- `notes[].remark` 为可选备注。旧复习字段继续随备份保存，界面和提醒不读取它们。
+- `cards` 按加入顺序存储。title 和 body 分别保存问题及回答，split 表示问题图片数，images 剩余部分属于回答。missed 为未记住标记。卡片与笔记的图片键共用命名空间，恢复时检查编号冲突。
+- Word 段落用固定中文前缀识别。标题附带隐藏的 [ZA:编号]。正文恰好以标记开头时写入 ZALiteral 样式。只有与当前集合匹配的编号才会更新。Android 导出按块传输 Base64，原生端只对 docx 解码，JSON 和 Markdown 继续使用 UTF-8。
+- 修改脚本依赖时同步检查 bundle.py，把依赖与许可一同打包。更新 fflate 时核对上游 npm 包的 umd/index.js 和 LICENSE。
 
-在 Linux、OpenJDK 21、Python 3.12、SDK 35、Build Tools 35.0.1、Playwright 1.62.0 和系统 Chromium 环境中重新构建。测试包的 `assets/offline.html` 与留存的 v0.5.0 APK 完全相同。签名和对齐检查、打包界面基础测试、0.1.0 至 0.4.0 的四组迁移回归通过。Windows、macOS 和安卓真机仍需实测。
+### 本次验证范围
+
+Linux、JDK 17、SDK 35、Build Tools 35.0.1 和 Chromium 已验证。系统文件选择器、真实 Android 覆盖升级、桌面 Word 另存和不同设备 WebView 的行为仍需实机检查。
