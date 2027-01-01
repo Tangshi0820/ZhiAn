@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>知岸 · 学习手帐</title>
+    <meta name="theme-color" content="#f7f8f4" />
+    <link rel="icon" href="brand.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"><div class="wall"></div></div>
+    <div class="statusShade" aria-hidden="true"></div>
+    <div id="studio" hidden></div>
+    <div id="error" hidden>本机存储失败，请尽快导出备份并检查剩余空间</div><div id="zoom" hidden><img alt="大图"></div>
+    <main id="page"></main>
+    <nav></nav>
+    <div id="layer" hidden><section role="dialog" aria-modal="true" id="sheet"></section></div>
+    <div id="toast" role="status" hidden></div>
+    <input id="backup" hidden type="file" accept=".json,application/json" />
+    <script src="icons.js"></script>
+    <script src="content.js"></script>
+    <script src="app.js"></script>
+    <script src="appearance.js"></script>
+    <script src="learning.js"></script>
+    <script src="study.js"></script>
+  </body>
+</html>

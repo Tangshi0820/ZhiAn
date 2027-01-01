@@ -1,0 +1,72 @@
+"""Run the actual packaged UI with local sessions, using a simulated Android bridge."""
+from view import *
+import zipfile,sys,json
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+ p=b.new_page(viewport={'width':375,'height':785})
+ p.set_default_timeout(3800)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('dialog',lambda d:d.accept())
+ def load(n):
+  return zipfile.ZipFile(n).read('assets/offline.html')
+ apks={'old':load(sys.argv[1]),'new':load(sys.argv[2])}
+ p.route('https://example.test/**',lambda r:r.fulfill(content_type='text/html; charset=utf-8',body=apks.get(r.request.url.split('/')[-1],b'')))
+ def get(s):return p.evaluate(s)
+ def launch(where):
+  p.goto('https://example.test/'+where)
+  p.wait_for_selector('h1')
+ def do(a,v=''):
+  get('act['+json.dumps(a)+']('+json.dumps(v)+')')
+ def submit():p.locator('#editor [type=submit]').click()
+ def fill(k,v):p.fill('[name="'+k+'"]',v)
+ launch('old')
+ get("""root.personal=demo();root.mode='personal';S=root.personal;S.name='迁移测试';S.cards[0].body='旧版正文';S.cards[0].image='';save()""")
+ p.wait_for_timeout(250)
+ p.add_init_script("""window.mockData=[];window.Zhian={theme:v=>{},sync:v=>window.summary=JSON.parse(v),takeShare:()=>window.mockData.shift(),openLink:link=>window.dest=link,writeFile:name=>window.fn=name,append:(s,last)=>{chunks.push(s);return true}}""")
+ launch('new')
+ assert get("S.name==='迁移测试' && S.notes[0].body==='旧版正文' && S.tasks.length===8 && valid(S) && summary.tasks[day()]===3")
+ do('note')
+ do('template','申论素材')
+ fill('title','素材草稿')
+ p.locator('#photo').set_input_files('android/res/drawable-xxxhdpi/icon.png')
+ p.wait_for_selector('#pics img')
+ p.wait_for_function("el('draftHint').textContent==='草稿已保存'")
+ launch('new')
+ p.wait_for_selector('#editor')
+ assert get("el('body').value.includes('现象与原因') && draftPics.length===1")
+ submit()
+ launch('new')
+ assert get("S.notes[0].title==='素材草稿'&&S.notes[0].images.length===1&&!el('body')")
+ do('editNote',get('S.notes[0].id'))
+ fill('title','二次编辑')
+ p.wait_for_timeout(820)
+ launch('new')
+ assert get("el('editor').elements.title.value==='二次编辑'")
+ do('dismiss')
+ launch('new')
+ assert get("!el('body')&&S.notes[0].title==='素材草稿'")
+ print('PASS old APK migration, new and edited draft persistence, pictures, discard',flush=True)
+ get("window.mockData.push(JSON.stringify({text:'课程 https://example.org/test?x=1&y=2'}));receive()")
+ assert get("S.notes[0].path==='收集箱' && page==='library'")
+ do('card',get('S.notes[0].id'))
+ p.locator('#sheet a').first.click()
+ assert get("window.dest==='https://example.org/test?x=1&y=2'")
+ do('dismiss');do('go','stats')
+ for m,n in [('2028-02',29),('2027-02',28),('2027-04',30),('2026-12',31)]:
+  do('month',m);assert p.locator('.month button').count()==n
+ do('summary','0');do('weekNote','0')
+ assert get("el('body').value.includes('下周重点')")
+ submit()
+ assert get("S.notes[0].path==='个人心得/周复盘'")
+ assert get("valid(S) && !valid({...S,notes:[{title:'bad'}]})")
+ assert get("['2027-01-01','2026-12-31'].every(d=>monday(d)==='2026-12-28')")
+ get("window.chunks=[];S.notes[0].body='🚣'.repeat(150000);act.export()")
+ assert get("writeExport()&&chunks.length>=3&&JSON.parse(chunks.join('')).notes[0].body===S.notes[0].body")
+ assert get("chunks.every(s=>s.length<=131072 && s.charCodeAt(s.length-1)<55296 || s.charCodeAt(s.length-1)>56319)")
+ print('PASS streamed backup including unicode across chunk boundaries')
+ assert get('rich({body:"==增长率 = 增长量 ÷ 基期量==",images:[]}).includes("<mark>增长率 = 增长量 ÷ 基期量</mark>")')
+ assert not errors,errors
+ print('PASS share bridge, link, calendar incl leap year, weekly summary, invalid import',flush=True)
+ b.close()
+

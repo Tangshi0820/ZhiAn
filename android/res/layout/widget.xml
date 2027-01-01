@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widgetbg" android:orientation="vertical" android:gravity="center_vertical" android:id="@+id/root" android:padding="14dp">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/exam" android:textSize="16sp" android:textStyle="bold" android:textColor="#153e38" android:maxLines="1" android:ellipsize="end" android:text="知岸 · 我的备考"/>
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/todo" android:textSize="14sp" android:textColor="#26685c" android:layout_marginTop="6dp" android:text="查看今日任务与复习"/>
+</LinearLayout>
