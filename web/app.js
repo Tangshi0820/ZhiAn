@@ -244,8 +244,12 @@ function dismiss() {
   draftPics = [];
   setTimeout(receive, 50);
 }
-function close(all = false) {
-  if ($("#editor")?.dataset.dirty && !confirm("还没有保存，确定放弃修改吗？")) return;
+async function close(all = false) {
+  if (
+    $("#editor")?.dataset.dirty &&
+    !(await ask("放弃修改？", "退出后不会保存刚才的修改。", "放弃修改", "pen-line", true, "继续编辑"))
+  )
+    return;
   if (el("body")) {
     clearTimeout(draftDelay);
     db.transaction("state", "readwrite").objectStore("state").delete("draft");
@@ -269,6 +273,7 @@ const trail = [];
 let monthShown = "";
 function go(p, node) {
   const root = node?.closest?.("nav");
+  if (root) expandedNotes = null;
   const origin = { page, y: window.scrollY, learnTab, monthShown, logPeriod, logSource, logLimit };
   if (p === "journal" || p === "allJournal") {
     learnTab = "记录";
@@ -314,8 +319,16 @@ function go(p, node) {
   else window.scrollTo(0, 0);
 }
 function goBack() {
+  if (decision.open) {
+    act.decline();
+    return true;
+  }
   if (!el("choices").hidden) {
     act.closeChoices();
+    return true;
+  }
+  if (page === "library" && el("layer").hidden && !query && filter === "全部" && expandedNotes === branch) {
+    act.expandNotes();
     return true;
   }
   if (custom) {
@@ -363,11 +376,17 @@ Object.assign(act, {
   dismiss: () => close(true),
   go,
   back: goBack,
-  remove: (v) => {
+  remove: async (v) => {
     const [k, id] = v.split(":"),
       o = val(k, id);
     if (k === "notes") return trashNotes([o]);
-    if (!confirm("确认删除「" + o.title + "」？" + (k === "exams" ? "相关节点将保留。" : "此操作无法撤销。")))
+    if (
+      !(await ask(
+        "确认删除？",
+        "「" + o.title + "」将被删除。" + (k === "exams" ? "相关节点将保留。" : "此操作无法撤销。"),
+        "删除",
+      ))
+    )
       return;
     S[k] = S[k].filter((x) => x !== o);
     if (k === "exams") for (const e of [...S.events, ...S.practices]) if (e.exam === id) e.exam = "";
@@ -431,7 +450,10 @@ document.addEventListener("input", (e) => {
   if (e.target.form) e.target.form.dataset.dirty = "1";
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") goBack();
+  if (e.key === "Escape") {
+    e.preventDefault();
+    goBack();
+  }
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if (loaded) appearance();
@@ -674,7 +696,7 @@ function taskEdit(id, pref = {}) {
       check("优先完成", "priority", o.priority) +
       area("任务说明", "note", o.note, "今天想具体完成什么？") +
       end("tasks", id),
-    (v) => {
+    async (v) => {
       let step = v.repeat === "每天" ? 1 : v.repeat === "每周" ? 7 : 0;
       if (step && (!v.until || v.until < v.date || diff(v.until, v.date) > 365))
         return toast("重复结束日期需在开始后一年内");
@@ -682,7 +704,14 @@ function taskEdit(id, pref = {}) {
       if (
         g &&
         (v.date < g.date || (step ? v.until : v.date) > g.to) &&
-        !confirm("日期超出所属计划范围，仍要关联吗？")
+        !(await ask(
+          "日期超出计划范围",
+          "任务日期与所选计划的时间不一致。",
+          "仍然关联",
+          "calendar-days",
+          false,
+          "修改日期",
+        ))
       )
         return;
       if (page === "plan") {
@@ -744,22 +773,47 @@ Object.assign(act, {
     act.toggle(id);
   },
   fromTask: (id) => noteEdit("", { path: val("tasks", id).path }),
-  stopSeries: (id) => {
+  stopSeries: async (id) => {
     let t = val("tasks", id);
-    if (confirm("取消此日期后同组尚未完成的任务？")) {
+    if (
+      await ask(
+        "取消后续任务？",
+        "此日期之后同组未完成的任务将被删除，已完成的记录会保留。",
+        "取消后续",
+        "calendar-days",
+        true,
+        "保留任务",
+      )
+    ) {
       S.tasks = S.tasks.filter((x) => x.series !== t.series || x.date <= t.date || x.done);
       commit("已取消后续任务");
     }
   },
-  delay: () => {
-    if (confirm("把所有逾期未完成任务移到今天？")) {
+  delay: async () => {
+    if (
+      await ask(
+        "顺延至今天？",
+        "将 " + late().length + " 项逾期任务移到今天。",
+        "顺延",
+        "calendar-days",
+        false,
+      )
+    ) {
       late().forEach((t) => (t.date = day()));
       selected = day();
       commit("已顺延至今天");
     }
   },
-  tomorrow: () => {
-    if (confirm("将这一天未完成的任务顺延一天？")) {
+  tomorrow: async () => {
+    if (
+      await ask(
+        "顺延一天？",
+        md(selected) + " 未完成的任务会移到 " + md(day(1, selected)) + "。",
+        "顺延",
+        "calendar-days",
+        false,
+      )
+    ) {
       S.tasks.filter((t) => !t.done && t.date === selected).forEach((t) => (t.date = day(1, selected)));
       selected = day(1, selected);
       commit("已顺延");
@@ -804,8 +858,18 @@ Object.assign(act, {
       ) +
         dateField("从哪天开始", "date", day()) +
         end("", "", "加入计划"),
-      (v) => {
-        if (S.tasks.some((t) => t.seed) && !confirm("已添加过入门任务，确定再加一周吗？")) return;
+      async (v) => {
+        if (
+          S.tasks.some((t) => t.seed) &&
+          !(await ask(
+            "再添加一周？",
+            "已有入门计划，新的一周将从 " + md(v.date) + " 开始。",
+            "添加计划",
+            "calendar-plus",
+            false,
+          ))
+        )
+          return;
         let goal = uid();
         S.goals.unshift({
           id: goal,
@@ -851,23 +915,55 @@ const matching = () =>
   S.notes
     .filter((n) => isIn(n.path, branch) && (filter === "全部" || n.star) && queryMatch(n))
     .sort((a, b) => Number(!!b.pin) - Number(!!a.pin));
+// Earlier builds encoded Date.now() in the first eight base-36 characters.
+function noteTime(n) {
+  if (Number.isFinite(n.createdAt)) return n.createdAt;
+  const stamp = n.id.length === 15 ? parseInt(n.id.slice(0, 8), 36) : 0;
+  return stamp >= Date.UTC(2015, 0, 1) && stamp < Date.UTC(2060, 0, 1) ? stamp : Date.parse(n.date) || 0;
+}
+let expandedNotes = null;
+const previewCount = 5;
+function noteSection(ns, filtered) {
+  const showAll = filtered || expandedNotes === branch || ns.length <= previewCount;
+  const title = query.trim() ? "搜索结果" : filter === "收藏" ? "我的收藏" : "全部笔记";
+  const links =
+    '<div class="tools">' +
+    (ns.length && showAll ? more("batch", "批量整理", "", "list-checks") : "") +
+    (!filtered && ns.length > previewCount
+      ? more("expandNotes", showAll ? "收起" : "查看全部", "", showAll ? "chevron-up" : "chevron-right")
+      : "") +
+    "</div>";
+  return (
+    '<section id="noteSection">' +
+    head(title + " <small>" + ns.length + "</small>", links) +
+    panel(
+      ns.length
+        ? list(showAll ? ns : ns.slice(0, previewCount), noteRow)
+        : no(filtered ? "没有找到匹配的笔记" : "点右下角的 ＋ 写下第一篇笔记"),
+    ) +
+    "</section>"
+  );
+}
+act.expandNotes = () => {
+  expandedNotes = expandedNotes === branch ? null : branch;
+  el("results").innerHTML = results();
+  el("noteSection").scrollIntoView({ block: "start" });
+};
 function results() {
   const folders = children(branch),
     depth = depthOf(branch);
   const filtered = query.trim() || filter === "收藏";
   const ns = matching();
-  if (!filtered && folders.length) {
-    const header = head(
-      levels[depth] || "要点",
-      depth < 3 ? more("folderNew", "新建" + levels[depth], "", "plus") : "",
-    );
+  if (filtered) return noteSection(ns, true);
+  ns.sort((a, b) => noteTime(b) - noteTime(a));
+  if (folders.length) {
+    const header = head(levels[depth] || "要点", depth < 3 ? more("folderNew", "新建", "", "plus") : "");
     return (
       header +
       '<div class="' +
       (branch ? "directoryList panel" : "folders") +
       '">' +
       list(folders, (p) => {
-        const sub = children(p).length;
         const total = ns.filter((n) => isIn(n.path, p)).length;
         const symbol = branch
           ? depth === 1
@@ -893,7 +989,6 @@ function results() {
             '</i><span class="grow"><strong>' +
             E(p.split("/").pop()) +
             "</strong><small>" +
-            (sub ? sub + " 个" + (levels[depth + 1] || "要点") + " · " : "") +
             total +
             " 篇</small></span>" +
             (branch ? I("chevron-right", 16) : ""),
@@ -901,20 +996,12 @@ function results() {
           p,
         );
       }) +
-      '</div><p class="folderHint">长按目录可重命名或删除</p>'
+      "</div>" +
+      noteSection(ns, false)
     );
   }
   return (
-    head(
-      (query ? "搜索结果" : filter === "收藏" ? "我的收藏" : "笔记") + " <small>" + ns.length + "</small>",
-      '<div class="tools">' +
-        (ns.length ? more("batch", "批量整理", "", "list-checks") : "") +
-        (!filtered && depth < 3 ? more("folderNew", "新建" + levels[depth], "", "plus") : "") +
-        "</div>",
-    ) +
-    panel(
-      ns.length ? list(ns, noteRow) : no(filtered ? "没有找到匹配的笔记" : "点右下角的 ＋ 写下第一篇笔记"),
-    )
+    (depth < 3 ? head(levels[depth], more("folderNew", "新建", "", "plus")) : "") + noteSection(ns, false)
   );
 }
 function library() {
@@ -934,12 +1021,12 @@ function library() {
         ) +
         "</div>",
     ) +
-    (parent
+    (branch
       ? '<div class="pathTrail ancestry">' +
         b("folder", "知识库", "link") +
         I("chevron-right", 13) +
         list(
-          parent.split("/"),
+          parent ? parent.split("/") : [],
           (s, i) =>
             b(
               "folder",
@@ -1093,6 +1180,7 @@ function noteEdit(id = "", pref = {}, draft = null) {
         ...n,
         ...v,
         id: id || uid(),
+        createdAt: id ? noteTime(n) : Date.now(),
         images: [...draftPics],
         date: day(),
         level: n.level || 0,
@@ -1186,6 +1274,7 @@ document.addEventListener("change", async (e) => {
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "search") {
+    expandedNotes = null;
     query = e.target.value;
     el("results").innerHTML = results();
   }
@@ -1200,6 +1289,7 @@ document.addEventListener("click", (e) => {
 });
 Object.assign(act, {
   folder: (p) => {
+    expandedNotes = null;
     branch = p;
     filter = "全部";
     query = "";
@@ -1211,8 +1301,14 @@ Object.assign(act, {
   },
   folderNew: () => folderForm(),
   folderEdit: (p) => folderForm(p || branch),
-  folderDelete: (target) => {
-    if (confirm("删除「" + target + "」和下级目录？笔记、卡片和任务会移到收集箱。")) {
+  folderDelete: async (target) => {
+    if (
+      await ask(
+        "删除目录？",
+        "「" + target + "」及下级目录会被删除，笔记、卡片和任务将移到收集箱。",
+        "删除目录",
+      )
+    ) {
       moveFolder(target, "");
       commit("已移至收集箱");
     }
@@ -1329,7 +1425,13 @@ function logEdit(id, t) {
         field("分钟", "min", o.min, "number", 'required min="1" max="1440"'),
       ) +
       (task ? check("同时完成任务", "done", true) : "") +
-      end("logs", id),
+      (t
+        ? '<div class="foot recordFoot">' +
+          b("discard", "放弃记录", "soft red") +
+          '<button type="submit" class="primary">' +
+          I("check", 17) +
+          "保存</button></div>"
+        : end("logs", id)),
     (v) => {
       if (v.date > day()) return toast("不能记录未来时间");
       if (t) {
@@ -1382,8 +1484,10 @@ Object.assign(act, {
     if (S.timer.start) act.pause(true);
     logEdit("", S.timer);
   },
-  discard: () => {
-    if (confirm("放弃本次计时？本次时长不会计入专注记录。")) {
+  discard: async () => {
+    if (
+      await ask("放弃本次记录？", "本次专注将结束，时长不会计入学习统计。", "放弃记录", "timer", true, "返回")
+    ) {
       S.timer = null;
       commit("计时已取消");
     }
@@ -1570,7 +1674,7 @@ function me() {
         row("profile", "moon", "外观与昵称", S.theme, "", "", 2) +
         row("go", "database", "数据备份与导出", "恢复备份 · 导出 Markdown", "backup", "", "1") +
         row("recycle", "archive-restore", "笔记回收站", S.trash.length + " 篇，可恢复图片与正文") +
-        row("about", "sailboat", "关于知岸", "安卓个人版 0.7.0"),
+        row("about", "sailboat", "关于知岸", "安卓个人版 0.8.0"),
     )
   );
 }
@@ -1654,7 +1758,7 @@ Object.assign(act, {
     ),
   about: () =>
     modal(
-      "知岸 · 0.7.0",
+      "知岸 · 0.8.0",
       under("为个人备考设计的离线学习手帐。无需账号，不联网，不自动同步。") +
         under(
           "在其他应用中分享文字或图片给知岸，可自动存入收集箱，单次最多 12 张。长按手机桌面添加知岸小组件，查看目标和待办。",
@@ -1670,7 +1774,7 @@ function backup() {
     panel(
       under(S.notes.length + " 篇笔记 · " + S.tasks.length + " 项任务 · " + S.exams.length + " 个考试目标") +
         row("export", "download", "完整备份", "JSON · 含壁纸、图片、计划、记忆卡片与回收站") +
-        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.7 版备份", "", "", 1) +
+        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.8 版备份", "", "", 1) +
         row("markdown", "file-text", "导出 Markdown", "全部笔记，含内嵌图片", "", "", 2),
     ) +
     under(

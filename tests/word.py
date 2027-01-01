@@ -71,12 +71,12 @@ with sync_playwright() as w:
     assert p.locator('.answer img').count()==1
     p.screenshot(path='build/screens/memory.png')
     p.click('#order+button');p.click('#choices [data-v=随机打乱]')
-    p.click('.pathButton');p.click('#choices [data-v=申论]');p.click('#choices [data-v=申论].choice')
+    p.click('.pathButton');p.click('#choices .wholePath[data-v=申论]')
     assert p.locator('.flash').count()==0
-    p.click('.pathButton');p.click('#choices [data-v=行测]')
+    p.click('.pathButton');p.click('#choices .choice[data-v=行测]')
     p.click('#choices [data-v="行测/资料分析"]')
     assert p.locator('.flash').count()==2
-    get("act.markCard(S.cards[0].id)")
+    get("void act.markCard(S.cards[0].id)");p.click("#decision [data-a=accept]")
     exported=download("act.exportCards()","cards")
     upload(exported,"qa")
     p.reload();p.wait_for_selector('h1')

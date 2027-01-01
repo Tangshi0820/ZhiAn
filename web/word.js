@@ -486,7 +486,10 @@ function prepareImport({ rows, paths }, qa) {
       updates++;
     }
     const record = { level: 0, ...old, ...row, id: old?.id || uid(), date: day() };
-    if (!qa) delete record.split;
+    if (!qa) {
+      delete record.split;
+      record.createdAt = old ? noteTime(old) : Date.now();
+    }
     if (old) next[current.indexOf(old)] = record;
     else if (qa) next.push(record);
     else next.unshift(record);

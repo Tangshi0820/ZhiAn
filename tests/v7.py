@@ -32,7 +32,7 @@ with sync_playwright() as w:
     assert get("S.notes[0].path==='行测/综合' && valid(S)")
     get("go('library')")
     folder("行测")
-    assert not p.locator('#page [data-a=card]').count()
+    assert p.locator('#noteSection [data-a=card]').count()==1
     folder("行测/资料分析")
     click('folderNew')
     p.fill('[name=title]','增长率')
@@ -53,7 +53,7 @@ with sync_playwright() as w:
     for path in ['行测','行测/资料分析','行测/资料分析/增长率']:choose(path)
     submit()
     assert get("memPath==='行测/资料分析/增长率'")
-    click('markCard')
+    get('void act.markCard(S.cards[0].id)');click('accept')
     get("go('learn')")
     click('instant')
     p.wait_for_function("document.querySelector('[data-clock]').textContent!=='00:00'")
@@ -78,7 +78,10 @@ with sync_playwright() as w:
     for width,height in [(320,620),(844,390),(390,844)]:
         p.set_viewport_size(dict(width=width,height=height))
         assert get("el('room').scrollWidth<=innerWidth && el('room').scrollHeight<=innerHeight+1")
-    click("discard")
+    assert not p.locator('[data-a=discard]').count()
+    click("finish");click("discard");click("decline")
+    assert get("S.timer && !S.timer.start && !el('layer').hidden")
+    click("discard");click("accept")
     assert get("!S.timer&&!awake&&!S.logs.length&&page==='learn'")
     assert not errors,errors
     print("PASS v0.6 upgrade, 3-level directory and Word, recall, live clock, pause, themes, photo, reload and discard")

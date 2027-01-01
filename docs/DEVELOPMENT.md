@@ -58,11 +58,12 @@ python -m pip install playwright python-docx
 python -m playwright install chromium
 python tests/verify.py
 python build.py
-python tests/verify.py build/ZhiAn-v0.7.0-debug.apk
-python tests/word.py build/ZhiAn-v0.7.0-debug.apk
-python tests/v6.py build/ZhiAn-v0.7.0-debug.apk
-python tests/v7.py build/ZhiAn-v0.7.0-debug.apk
-python tests/screens.py build/ZhiAn-v0.7.0-debug.apk build/preview.png
+python tests/verify.py build/ZhiAn-v0.8.0-debug.apk
+python tests/word.py build/ZhiAn-v0.8.0-debug.apk
+python tests/v6.py build/ZhiAn-v0.8.0-debug.apk
+python tests/v7.py build/ZhiAn-v0.8.0-debug.apk
+python tests/v8.py build/ZhiAn-v0.8.0-debug.apk
+python tests/screens.py build/ZhiAn-v0.8.0-debug.apk build/preview.png
 ```
 
 测试优先查找 PATH 中的 chromium，否则使用 Playwright 的浏览器。若 Linux 缺少浏览器动态库，可按 Playwright 提示安装系统依赖。测试用本地拦截的 example.test 和合成数据。生成的图片放在 `build/screens/` 或命令指定路径。不要使用 Python 的 `-O` 选项，测试依赖 assert。
@@ -75,8 +76,11 @@ python tests/screens.py build/ZhiAn-v0.7.0-debug.apk build/preview.png
 
 `tests/v7.py` 使用提交 `db78f82` 的原始页面写入旧笔记，再验证 0.7 的目录整理、三级 Word 导入导出、记忆筛选、实时计时、暂停、照片持久化、常亮桥调用和放弃计时。常亮效果需在 Android 上验证。
 
+`tests/v8.py` 覆盖目录笔记预览与排序、搜索目录、放弃记录时返回编辑、长按确认和已巩固标记。内部确认使用 `web/controls.js` 的异步 `ask()`，系统返回键取消确认并保留底层表单。
+
 ### 数据格式
 
+- `notes[].createdAt` 是新增笔记的毫秒时间戳。旧版优先从原有编号还原时间，否则按日期排序。卡片的 `mastered` 标识已巩固，`missed` 标识待巩固。
 - `notes[].remark` 为可选备注。旧复习字段继续随备份保存，界面和提醒不读取它们。
 - `cards` 按加入顺序存储。title 和 body 分别保存问题及回答，split 表示问题图片数，images 剩余部分属于回答。missed 为待巩固标记。卡片与笔记的图片键共用命名空间，恢复时检查编号冲突。
 - Word 段落用固定中文前缀识别。标题附带隐藏的 [ZA:编号]。正文恰好以标记开头时写入 ZALiteral 样式。只有与当前集合匹配的编号才会更新。Android 导出按块传输 Base64，原生端只对 docx 解码，JSON 和 Markdown 继续使用 UTF-8。

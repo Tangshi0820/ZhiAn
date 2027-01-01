@@ -2,7 +2,7 @@
 
 个人备考用的离线 Android 学习手帐。打开首页看考试倒计时和今日任务，在「学习」计时，在「知识库」整理笔记并与电脑上的 Word 互导，在「记忆」按目录背问答卡。
 
-**当前基线为 v0.7.0**，包名 `cn.zhian.study`，versionCode 为 7，支持 Android 8.0 及以上。Android Activity 加载 APK 内置的 HTML、CSS、JavaScript。无账号、无后端、无网络权限。日常开发不需要 npm、Gradle 或运行服务器。
+**当前基线为 v0.8.0**，包名 `cn.zhian.study`，versionCode 为 8，支持 Android 8.0 及以上。Android Activity 加载 APK 内置的 HTML、CSS、JavaScript。无账号、无后端、无网络权限。日常开发不需要 npm、Gradle 或运行服务器。
 
 [更新说明](CHANGELOG.md) · [使用手册及 AI 问答提示词](docs/USER_GUIDE.md) · [代码地图与测试](docs/DEVELOPMENT.md) · [签名和覆盖升级](docs/SIGNING.md) · [原版源码提交](https://github.com/Tangshi0820/ZhiAn/commit/aa0a0ef1313b834b47c057637c1e41d7ad6ff40f)
 
@@ -41,7 +41,7 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 python3 build.py
 ```
 
-成功后在 `build/ZhiAn-v0.7.0-debug.apk` 找到安装包。脚本自动检查签名和对齐。首次会在当前用户主目录的 `.zhian/debug/` 生成本机测试签名。debug 只标识测试签名，未启用 Android 调试标志。
+成功后在 `build/ZhiAn-v0.8.0-debug.apk` 找到安装包。脚本自动检查签名和对齐。首次会在当前用户主目录的 `.zhian/debug/` 生成本机测试签名。debug 只标识测试签名，未启用 Android 调试标志。
 
 **原手机已装知岸时，不要卸载来试这个包。** 测试签名通常与原版不同，请用空白模拟器或备用设备。覆盖升级请按[签名说明](docs/SIGNING.md)操作。
 
@@ -53,10 +53,11 @@ git pull --ff-only
 git switch -c feature/my-change
 # 编辑后在仓库根目录运行
 python3 build.py
-python3 tests/verify.py build/ZhiAn-v0.7.0-debug.apk
-python3 tests/word.py build/ZhiAn-v0.7.0-debug.apk
-python3 tests/v6.py build/ZhiAn-v0.7.0-debug.apk
-python3 tests/v7.py build/ZhiAn-v0.7.0-debug.apk
+python3 tests/verify.py build/ZhiAn-v0.8.0-debug.apk
+python3 tests/word.py build/ZhiAn-v0.8.0-debug.apk
+python3 tests/v6.py build/ZhiAn-v0.8.0-debug.apk
+python3 tests/v7.py build/ZhiAn-v0.8.0-debug.apk
+python3 tests/v8.py build/ZhiAn-v0.8.0-debug.apk
 git status --short
 git diff
 ```

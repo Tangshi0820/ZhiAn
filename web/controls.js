@@ -1,4 +1,5 @@
 "use strict";
+icons["chevron-up"] = '<path d="m6 15 6-6 6 6"/>';
 const levels = ["知识目录", "子目录", "要点"];
 const depthOf = (path) => (path ? path.split("/").length : 0);
 const children = (path) => S.folders.filter((p) => parentOf(p) === path);
@@ -75,6 +76,7 @@ act.closeChoices = () => {
   document.body.classList.remove("choosing");
   delete act.pickValue;
   delete act.pickPathLevel;
+  delete act.wholePath;
   pickerFocus?.focus({ preventScroll: true });
 };
 function choice(value, text, active, more = false) {
@@ -89,44 +91,79 @@ function choice(value, text, active, more = false) {
   );
 }
 act.choosePath = (mode, button) => {
-  const input = button.previousElementSibling;
-  const current = input.value;
+  const input = button.previousElementSibling,
+    current = input.value;
+  function selectPath(p) {
+    act.closeChoices();
+    input.value = p;
+    button.querySelector(".grow").innerHTML = p ? pathText(p) : "全部知识目录";
+    if (mode === "filter") {
+      memPath = p;
+      resetDeck();
+    } else input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
   function show(base) {
-    const nodes = children(base),
-      label = levels[depthOf(base)] || "要点";
+    const label = levels[depthOf(base)] || "要点";
     let trail = b("pickPathLevel", "全部", "link", "");
     let prefix = "";
     for (const name of base ? base.split("/") : []) {
       prefix = prefix ? prefix + "/" + name : name;
       trail += I("chevron-right", 13) + b("pickPathLevel", E(name), "link", prefix);
     }
+    const hasKids = new Set(S.folders.map(parentOf));
+    function pathRow(p, searching = false) {
+      const next = hasKids.has(p),
+        selected = p === current;
+      const label = searching ? pathText(p) : E(p.split("/").pop());
+      const group = next && mode !== "leaf";
+      const content =
+        '<i class="pathIcon">' +
+        I(next ? "folder" : "file-text", 17) +
+        '</i><span class="grow">' +
+        label +
+        "</span>" +
+        (selected ? I("check", 17) : "") +
+        (next ? I("chevron-right", 16) : "");
+      return (
+        '<div class="pathRow' +
+        (selected ? " selected" : "") +
+        '">' +
+        b("pickValue", content, "choice", p) +
+        (group ? b("wholePath", mode === "filter" ? "选整组" : "选本级", "wholePath", p) : "") +
+        "</div>"
+      );
+    }
     const canUse = mode !== "leaf" && (base || mode === "filter");
+    const normal =
+      (canUse
+        ? choice(
+            base,
+            base ? (mode === "filter" ? "全部 · " : "选择 · ") + base.split("/").pop() : "全部知识目录",
+            base === current,
+          )
+        : "") + list(children(base), (p) => pathRow(p));
     openChoices(
       "选择" + label,
-      '<div class="pathTrail">' +
+      '<div class="search pathSearch">' +
+        I("search", 18) +
+        '<input type="search" id="pathSearch" placeholder="搜索目录或要点"></div>' +
+        '<div class="pathTrail">' +
         trail +
-        '</div><div class="choiceList">' +
-        (canUse
-          ? choice(
-              base,
-              base ? (mode === "filter" ? "全部 · " : "选择 · ") + base.split("/").pop() : "全部知识目录",
-              base === current,
-            )
-          : "") +
-        list(nodes, (p) => choice(p, p.split("/").pop(), p === current, children(p).length)) +
+        '</div><div class="choiceList paths">' +
+        normal +
         "</div>",
-      (p) => {
-        if (p !== base && children(p).length) return show(p);
-        act.closeChoices();
-        input.value = p;
-        button.querySelector(".grow").innerHTML = p ? pathText(p) : "全部知识目录";
-        if (mode === "filter") {
-          memPath = p;
-          resetDeck();
-        } else input.dispatchEvent(new Event("input", { bubbles: true }));
-      },
+      (p) => (p !== base && hasKids.has(p) ? show(p) : selectPath(p)),
     );
+    act.wholePath = selectPath;
     act.pickPathLevel = show;
+    el("pathSearch").oninput = (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      const matches = S.folders.filter((p) => p.toLowerCase().includes(q));
+      $("#choices .paths").innerHTML = q
+        ? list(matches, (p) => pathRow(p, true)) || no("没有匹配的目录")
+        : normal;
+      $("#choices .paths").scrollTop = 0;
+    };
   }
   show(current ? parentOf(current) : branch && page === "library" && children(branch).length ? branch : "");
 };
@@ -194,4 +231,41 @@ document.addEventListener(
 );
 document.addEventListener("contextmenu", (e) => {
   if (e.target.closest(".folder")) e.preventDefault();
+});
+
+// Keep the current form, its scroll position and unsaved fields behind the dialog.
+const decision = el("decision");
+function ask(title, detail, action, icon = "trash-2", danger = true, cancel = "取消") {
+  if (decision.open) return Promise.resolve(false);
+  decision.className = danger ? "danger" : "";
+  decision.innerHTML =
+    '<div class="decisionBody"><i class="tile">' +
+    I(icon, 23) +
+    "</i>" +
+    '<h2 id="decisionTitle">' +
+    E(title) +
+    '</h2><p id="decisionDetail">' +
+    E(detail) +
+    "</p>" +
+    pair(b("decline", E(cancel), "soft"), b("accept", E(action), "primary")) +
+    "</div>";
+  document.body.classList.add("deciding");
+  return new Promise((resolve) => {
+    function settle(value) {
+      if (!decision.open) return;
+      decision.close();
+      document.body.classList.remove("deciding");
+      resolve(value);
+    }
+    act.accept = () => settle(true);
+    act.decline = () => settle(false);
+    decision.showModal();
+  });
+}
+decision.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  act.decline();
+});
+decision.addEventListener("click", (e) => {
+  if (e.target === decision) act.decline();
 });

@@ -2434,14 +2434,13 @@ nav button.current i {
 #page[data-view="library"] h1 button {margin-left:-10px}
 #page[data-view="library"] header .tools {flex:none}
 .directoryList.panel {padding:0 16px}
-.directoryList .folder {width:100%;border-radius:0;background:transparent;box-shadow:none;gap:12px;padding:14px 0}
+.directoryList .folder {width:100%;border-radius:0;background:transparent;box-shadow:none;gap:12px;padding:10px 0}
 .directoryList .folder+.folder {border-top:1px solid var(--line)}
-.directoryList .folder .grow {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.directoryList .folder .grow {display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .directoryList .folder .grow small {white-space:nowrap;text-align:right;font-size:12px}
 .directoryList .folder .grow strong {font-size:15px}
 .directoryList .folder>svg {color:var(--muted)}
 .folder {user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
-.folderHint {text-align:center;margin:18px 0;font-size:12px}
 .pathTrail {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0;color:var(--muted)}
 .pathTrail.ancestry {margin:-7px 0 12px}
 .pathTrail .link {max-width:100%;text-align:left;white-space:normal}
@@ -2464,7 +2463,6 @@ body.choosing {overflow:hidden}
 .choice svg {color:var(--muted);flex:none}
 .choice.chosen,.choice:active {background:var(--pale);color:var(--green);font-weight:600}
 .choice.chosen svg {color:inherit}
-.abandon {margin:8px 0;color:var(--muted)}
 /* Standalone desk clock */
 #page[data-view=focusRoom] {max-width:none;margin:0;padding:0}
 #room,.scene0 {background:radial-gradient(ellipse at 78% 4%,#95cdb47a,transparent 54%),linear-gradient(158deg,#347772,#104347 62%,#082831)}
@@ -2505,3 +2503,49 @@ body.choosing {overflow:hidden}
 .dial strong.hours {font-size:clamp(15px,4.7vw,21px)}
 #choices .icon:focus {outline:none}
 #choices .icon:focus-visible {outline:2px solid var(--green)}
+
+/* Decisions keep the editor and its unsaved input in place. */
+body.deciding {overflow:hidden}
+#decision {margin:auto;width:min(350px,calc(100% - 40px));max-height:calc(100% - var(--safeTop) - 36px);color:var(--ink);background:var(--panel);border:none;padding:0;border-radius:24px;box-shadow:0 18px 64px #05182333}
+#decision[open] {animation:up .16s ease-out}
+#decision::backdrop {background:#061c2569;backdrop-filter:blur(4px)}
+.decisionBody {text-align:center;padding:24px 21px 20px}
+#decision h2 {justify-content:center;font-size:19px;margin:13px 0 8px}
+#decision p {font-size:14px;line-height:1.65;margin:0 0 21px;max-height:35vh;overflow:auto}
+#decision .tile {width:46px;height:46px;color:var(--green);background:var(--pale)}
+#decision.danger .tile {background:#e157491a;color:#d95544}
+#decision.danger .primary {color:white;background:#bf463b}
+#decision .pair button,.recordFoot button {min-height:46px;border-radius:15px}
+.recordFoot {gap:12px}
+.recordFoot .red {color:#c84c41;background:#e1574914;flex:1}
+#noteSection {scroll-margin-top:calc(var(--safeTop) + 12px)}
+#noteSection .hd .tools {gap:10px}
+#noteSection .hd h2 {gap:4px}
+#choices .choiceList>.choice+.choice,.pathRow+.pathRow {border-top:1px solid var(--line)}
+#choices .choiceList>.choice:not(.chosen) {border-radius:0}
+#choices .pathSearch {margin:14px 0 0;flex:none;background:var(--dim);box-shadow:none;border-radius:13px}
+#choices .pathTrail {margin:8px 0 0}
+#choices .choiceList.paths {border-top:1px solid var(--line)}
+.pathRow {display:flex;align-items:center;gap:8px;padding:1px 0;min-height:56px}
+.pathRow .choice {padding:10px 5px;flex:1;gap:11px}
+.pathIcon {display:flex;align-items:center;justify-content:center;background:var(--dim);width:32px;height:32px;border-radius:10px;flex:none}
+.pathRow .pathIcon svg,.pathRow.selected .choice,.pathRow.selected .choice svg {color:var(--green)}
+.pathRow.selected .pathIcon {background:var(--pale)}
+.wholePath {font-size:12px;font-weight:550;min-height:36px;padding:0 11px;border-radius:12px;background:var(--pale);color:var(--green);flex:none}
+.shuffle {text-align:right}
+.flash.panel {margin-top:11px;padding:12px 15px 14px}
+.cardTools {display:flex;align-items:center;margin-right:-6px;flex:none}
+.cardTools .icon,.cardTools .markPending,.cardTools .markDone {width:34px;height:34px;color:var(--muted)}
+.cardTools svg {width:17px;height:17px}
+.cardTools .markPending {color:#d28a2e}
+.cardTools .markPending svg {fill:currentColor}
+.cardTools .markDone {color:var(--green)}
+.flash .question {margin-top:6px}
+.flash .question article {min-width:0;flex:1;margin:0;line-height:1.65;font-size:16px}
+.flash .reveal {flex:none;margin-right:5px;font-size:13px;font-weight:550;gap:3px;min-height:32px;padding:0 9px;border-radius:12px;background:var(--pale);color:var(--green)}
+.flash .answer {margin-top:12px}
+.flash .answer article {margin:12px 0 0;font-size:15px}
+@media(max-width:365px){
+ #noteSection .tools svg {display:none}
+ #noteSection .hd h2 {font-size:16px}
+}

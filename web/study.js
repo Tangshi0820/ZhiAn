@@ -61,9 +61,17 @@ function countSelection() {
 document.addEventListener("change", (e) => {
   if (e.target.classList.contains("selectNote")) countSelection();
 });
-function trashNotes(ns) {
+async function trashNotes(ns) {
   if (!ns.length) return toast("请先选择笔记");
-  if (!confirm("将 " + ns.length + " 篇笔记移到回收站？可在“我的”里恢复。")) return;
+  if (
+    !(await ask(
+      "移到回收站？",
+      ns.length + " 篇笔记和附图会保留在「我的 → 笔记回收站」。",
+      "移入回收站",
+      "archive-restore",
+    ))
+  )
+    return;
   const gone = new Set(ns);
   S.trash.unshift(...ns.map((n) => ({ ...n, removed: day() })));
   S.notes = S.notes.filter((n) => !gone.has(n));
@@ -110,14 +118,14 @@ Object.assign(act, {
     S.notes.unshift(n);
     commit("已恢复到" + n.path);
   },
-  purge: (id) => {
-    if (!confirm("永久删除这篇笔记及其图片？不能撤销。")) return;
+  purge: async (id) => {
+    if (!(await ask("永久删除笔记？", "笔记和附图将一起删除，无法恢复。", "永久删除"))) return;
     S.trash = S.trash.filter((n) => n.id !== id);
     commit("已彻底删除", [], [id]);
   },
 });
 function receive() {
-  if (custom || !loaded || !el("layer").hidden || !api?.takeShare) return;
+  if (custom || !loaded || decision.open || !el("layer").hidden || !api?.takeShare) return;
   const raw = api.takeShare();
   if (!raw) return;
   const d = JSON.parse(raw),
@@ -137,6 +145,7 @@ function receive() {
   }
   const n = {
     id: uid(),
+    createdAt: Date.now(),
     title: text.split("\n")[0].slice(0, 48) || md(day()) + " · " + images.length + " 张截图",
     date: day(),
     body,

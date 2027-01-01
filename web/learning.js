@@ -87,8 +87,7 @@ function focusView() {
       ? '<div class="pair liveControls">' +
         btn("inlinePause", t.start ? "pause" : "play", t.start ? "暂停" : "继续", "", "soft") +
         btn("finish", "check", "结束并记录") +
-        "</div>" +
-        b("discard", "放弃本次计时", "wide link abandon")
+        "</div>"
       : '<div class="row focusCustom"><small>正计时，目标 ' +
         focusLength +
         " 分钟</small>" +
@@ -252,7 +251,6 @@ function focusRoom() {
       btn("pause", t.start ? "pause" : "play", t.start ? "暂停" : "继续", "", "soft"),
       btn("finish", "check", "结束并记录"),
     ) +
-    b("discard", "放弃本次计时", "wide link") +
     "</div></section>"
   );
 }

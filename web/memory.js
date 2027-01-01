@@ -63,6 +63,14 @@ function resetDeck() {
   cardLimit = 40;
   render();
 }
+function memoryMark(c) {
+  if (c.missed) return iconBtn("markCard", "bookmark", "移出待巩固", c.id, "markPending");
+  if (c.mastered) return iconBtn("markCard", "circle-check", "已巩固，重新加入", c.id, "markDone");
+  return "";
+}
+function revealLabel(open) {
+  return (open ? "收起" : "答案") + I(open ? "chevron-up" : "chevron-down", 15);
+}
 function memory() {
   if (!S.folders.includes(memPath)) memPath = "";
   const group = S.cards.filter((c) => isIn(c.path, memPath)),
@@ -89,9 +97,7 @@ function memory() {
     '<select id="order" aria-label="排序">' +
     opts(["最新导入", "最早导入", "随机打乱"], memOrder) +
     "</select></div></div>" +
-    '<div class="row"><small>长按卡片加入「待巩固」</small>' +
-    (memOrder === "随机打乱" ? more("reshuffle", "重新打乱") : "") +
-    "</div>" +
+    (memOrder === "随机打乱" ? '<div class="shuffle">' + more("reshuffle", "重新打乱") + "</div>" : "") +
     (cards.length
       ? list(
           cards.slice(0, cardLimit),
@@ -100,13 +106,15 @@ function memory() {
             c.id +
             '"><div class="row">' +
             tag(c.path.replaceAll("/", " › "), tone(c.path)) +
+            '<div class="cardTools">' +
+            b("answer", revealLabel(false), "reveal", c.id, "展开答案") +
+            memoryMark(c) +
             iconBtn("editCard", "pen-line", "编辑卡片", c.id) +
-            "</div>" +
+            "</div></div>" +
+            '<div class="question">' +
             rich({ body: c.title, images: c.images.slice(0, c.split) }) +
-            '<div class="answer" hidden></div><div class="row">' +
-            b("markCard", c.missed ? "已掌握，移出" : "待巩固", c.missed ? "link" : "soft", c.id) +
-            b("answer", "展开答案", "primary", c.id) +
-            "</div></section>",
+            "</div>" +
+            '<div class="answer" hidden></div></section>',
         ) + (cards.length > cardLimit ? b("moreCards", "再看 40 张", "wide soft") : "")
       : panel(
           no(
@@ -152,13 +160,39 @@ Object.assign(act, {
       a = node.closest(".flash").querySelector(".answer");
     a.hidden = !a.hidden;
     a.innerHTML = a.hidden ? "" : rich({ body: c.body, images: c.images.slice(c.split) });
-    node.textContent = a.hidden ? "展开答案" : "收起答案";
+    node.innerHTML = revealLabel(!a.hidden);
+    node.title = a.hidden ? "展开答案" : "收起答案";
+    node.setAttribute("aria-label", node.title);
+    node.setAttribute("aria-expanded", String(!a.hidden));
   },
-  markCard: (id) => {
+  markCard: async (id) => {
     const c = val("cards", id);
-    c.missed = !c.missed;
+    const remove = !!c.missed;
+    if (
+      !(await ask(
+        remove ? "标记为已巩固？" : "加入待巩固？",
+        remove
+          ? "这张卡片会从待巩固列表移出，仍可在全部卡片中查看。"
+          : "下次选择「待巩固」，就能集中练习这张卡片。",
+        remove ? "已巩固" : "加入待巩固",
+        remove ? "circle-check" : "bookmark",
+        false,
+      ))
+    )
+      return;
+    c.mastered = remove;
+    c.missed = !remove;
     save();
+    // Marking a card should not collapse earlier answers and move the reader.
+    const opened = [...document.querySelectorAll(".flash .answer:not([hidden])")].map(
+      (a) => a.closest(".flash").dataset.card,
+    );
+    const y = scrollY;
     render();
+    for (const button of document.querySelectorAll(".flash .reveal")) {
+      if (opened.includes(button.dataset.v)) act.answer(button.dataset.v, button);
+    }
+    window.scrollTo(0, y);
     toast(c.missed ? "已加入「待巩固」" : "已移出「待巩固」");
   },
 });
@@ -166,7 +200,7 @@ let hold, holdX, holdY;
 document.addEventListener("pointerdown", (e) => {
   clearTimeout(hold);
   const item = e.target.closest(".flash");
-  if (!item || e.target.closest("button") || !e.isPrimary) return;
+  if (!item || e.target.closest("button") || !e.isPrimary || e.button !== 0) return;
   holdX = e.clientX;
   holdY = e.clientY;
   hold = setTimeout(() => {

@@ -57,7 +57,7 @@ with sync_playwright() as w, TemporaryDirectory() as tmp:
   click('folder','行测新版');click('folderNew');fill('title','资料速算');submit()
   click('note');fill('title','估算');fill('body','练习');submit()
   click('folder','行测新版');holdFolder('行测新版/资料速算');fill('title','速算');submit();assert get('S.notes[0].path.endsWith("/速算")')
-  holdFolder('行测新版/速算');click('folderDelete');assert get('S.notes[0].path==="收集箱"')
+  holdFolder('行测新版/速算');click('folderDelete');p.click('#decision [data-a=accept]');assert get('S.notes[0].path==="收集箱"')
   go('library');p.fill('#search','备注测试');assert p.locator('#results [data-a=card]').count()==1
   click('filter');assert p.locator('#results [data-a=card]').count()==1
   go('learn');assert p.locator('#journal').count()==1 and '复习' not in p.locator('#page').inner_text()
@@ -68,6 +68,8 @@ with sync_playwright() as w, TemporaryDirectory() as tmp:
   click('answer');assert '隐藏回答' in p.locator('#page').inner_text()
   card=p.locator('.flash article').first
   card.hover();p.mouse.down();p.wait_for_timeout(650);p.mouse.up()
+  assert get("el('decision').open && !S.cards[0].missed")
+  p.click('#decision [data-a=accept]')
   click('missedOnly','missed');assert get('S.cards[0].missed')
   check();print('PASS note tree, search, journal, calendar, recall',flush=True)
   go('me');click('go','exam');click('event');fill('title','报名');submit()
