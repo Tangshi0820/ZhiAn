@@ -88,6 +88,7 @@ function wordStyles() {
     ["Heading2", "heading 2", 32, "286F82"],
     ["Heading3", "heading 3", 28, "203C51"],
     ["Heading4", "heading 4", 26, "203C51"],
+    ["Heading5", "heading 5", 24, "203C51"],
     ["Label", "Label", 22, "157569"],
     ["Subhead", "Subhead", 25, "365A66"],
     ["ZALiteral", "ZhiAn Literal", 23, "213635"],
@@ -112,7 +113,7 @@ function wordStyles() {
         '<w:spacing w:before="' +
         (i ? 240 : 0) +
         '" w:after="110" w:line="340"/>' +
-        (i && i < 5 ? '<w:outlineLvl w:val="' + (i - 1) + '"/>' : "") +
+        (i && i < 6 ? '<w:outlineLvl w:val="' + (i - 1) + '"/>' : "") +
         '</w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="微软雅黑"/>' +
         (i && id !== "ZALiteral" ? "<w:b/>" : "") +
         '<w:color w:val="' +
@@ -201,7 +202,9 @@ async function makeWord(rows, qa, paths) {
     for (const line of text.split("\n")) {
       const sub = line.startsWith("## ");
       // A note may itself contain a question or an example of the import syntax.
-      const reserved = /^\s*(知识目录|子目录|要点|一级目录|二级目录|笔记|问题|回答|备注)\s*[：:]/.test(line);
+      const reserved = /^\s*(知识目录|子目录|要点|子要点|一级目录|二级目录|笔记|问题|回答|备注)\s*[：:]/.test(
+        line,
+      );
       doc += paragraph(
         sub ? "Subhead" : reserved ? "ZALiteral" : "Normal",
         inlineParts(sub ? line.slice(3) : line, wordRun, pic),
@@ -212,23 +215,30 @@ async function makeWord(rows, qa, paths) {
     });
   }
   let root = "",
-    lastSub = "";
+    lastSub = "",
+    lastPoint = "";
   for (const path of paths) {
     const [top, ...rest] = path.split("/");
     if (root !== top) {
       root = top;
       lastSub = "";
+      lastPoint = "";
       doc += paragraph("Heading1", wordRun("知识目录：" + root));
     }
     if (rest.length && lastSub !== rest[0]) {
       lastSub = rest[0];
+      lastPoint = "";
       doc += paragraph("Heading2", wordRun("子目录：" + lastSub));
     }
-    if (rest.length > 1) doc += paragraph("Heading3", wordRun("要点：" + rest.slice(1).join("/")));
+    if (rest.length > 1 && lastPoint !== rest[1]) {
+      lastPoint = rest[1];
+      doc += paragraph("Heading3", wordRun("要点：" + lastPoint));
+    }
+    if (rest.length > 2) doc += paragraph("Heading4", wordRun("子要点：" + rest.slice(2).join("/")));
     for (const n of rows.filter((x) => x.path === path)) {
       const key = n.id ? wordRun("[ZA:" + n.id + "]", { hidden: true }) : "";
       doc += paragraph(
-        rest.length > 1 ? "Heading4" : "Heading3",
+        rest.length > 2 ? "Heading5" : rest.length > 1 ? "Heading4" : "Heading3",
         wordRun(qa ? "问题：" : "笔记：" + n.title) + key,
       );
       if (qa) {
@@ -349,6 +359,7 @@ function parseWord(bytes, qa) {
   const { doc, picture } = unpackWord(bytes);
   let top = "",
     subdir = "",
+    point = "",
     path = "收集箱",
     item,
     field;
@@ -407,22 +418,28 @@ function parseWord(bytes, qa) {
     const marker =
       style !== "Subhead" &&
       style !== "ZALiteral" &&
-      raw.match(/^\s*(知识目录|子目录|要点|一级目录|二级目录|笔记|问题|回答|备注)\s*[：:]\s*/);
+      raw.match(/^\s*(知识目录|子目录|要点|子要点|一级目录|二级目录|笔记|问题|回答|备注)\s*[：:]\s*/);
     const label = marker?.[1],
       value = marker ? raw.slice(marker[0].length).trim() : raw;
-    if (["知识目录", "一级目录", "子目录", "二级目录", "要点"].includes(label)) {
+    if (["知识目录", "一级目录", "子目录", "二级目录", "要点", "子要点"].includes(label)) {
       finish();
       if (label === "一级目录" || label === "知识目录") {
         if (value.includes("/")) throw Error("知识目录不能含 /");
         top = value;
         subdir = "";
+        point = "";
         folder(top);
+      } else if (label === "子要点") {
+        if (!point) throw Error("子要点前需写要点");
+        folder(point + "/" + value);
       } else if (label === "要点") {
         if (!subdir) throw Error("要点前需写子目录");
+        point = subdir + "/" + value.split("/")[0];
         folder(subdir + "/" + value);
       } else {
         if (!top) throw Error("子目录前需写知识目录");
         subdir = top + "/" + value.split("/")[0];
+        point = value.includes("/") ? subdir + "/" + value.split("/")[1] : "";
         folder(top + "/" + value);
       }
       continue;
@@ -567,7 +584,7 @@ Object.assign(act, {
     modal(
       "问答与 Word",
       under(
-        "每组依次写知识目录、子目录（可选）、要点（可选）、问题、回答。每个标记另起一段，后接中文冒号。可重复添加问答。",
+        "每组依次写知识目录、子目录（可选）、要点（可选）、子要点（可选）、问题、回答。每个标记另起一段，后接中文冒号。可重复添加问答。",
       ) +
         row("qaTemplate", "download", "下载问答模板", "可交给 AI 按样例生成 .docx") +
         row("readWord", "upload", "导入问答", "支持加粗、颜色、高亮及 PNG、JPEG 图片", "qa") +

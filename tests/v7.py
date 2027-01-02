@@ -37,7 +37,7 @@ with sync_playwright() as w:
     click('folderNew')
     p.fill('[name=title]','增长率')
     submit()
-    assert not p.locator('[data-a=folderNew]').count()
+    assert p.locator('[data-a=folderNew]').count()==1
     click('note')
     assert not p.locator('[name=tags]').count()
     p.fill('[name=title]','要点一');p.fill('#body','正文')

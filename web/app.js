@@ -94,11 +94,23 @@ const end = (k = "", id = "", label = "保存") =>
   "</button></div>";
 const chips = (arr, v, a) =>
   '<div class="chips">' + list(arr, (k) => b(a, E(k), k === v ? "active" : "", k)) + "</div>";
-const sortedFolders = () =>
-  [...S.folders].sort(
-    (x, y) =>
-      S.folders.indexOf(x.split("/")[0]) - S.folders.indexOf(y.split("/")[0]) || x.localeCompare(y, "zh"),
-  );
+// The sibling order in S.folders is shared by the library, pickers and Word.
+function sortedFolders() {
+  const groups = new Map();
+  for (const path of S.folders) {
+    const parent = parentOf(path);
+    if (!groups.has(parent)) groups.set(parent, []);
+    groups.get(parent).push(path);
+  }
+  const result = [],
+    stack = [...(groups.get("") || [])].reverse();
+  while (stack.length) {
+    const p = stack.pop();
+    result.push(p);
+    if (groups.has(p)) stack.push(...groups.get(p).reverse());
+  }
+  return result;
+}
 const folderField = (p) => directoryFields(S.folders.includes(p) ? p : "收集箱");
 function toast(t) {
   clearTimeout(toastId);
@@ -602,10 +614,10 @@ function plan() {
     chips(["日程", "阶段 · 月 · 周"], planMode, "planMode") +
     (planMode === "日程"
       ? panel(
-          calendarToggle() +
-            (fullMonth
-              ? planMonth()
-              : '<div class="row cal">' +
+          fullMonth
+            ? planMonth()
+            : calendarToggle() +
+                '<div class="row cal">' +
                 iconBtn("week", "chevron-left", "上一周", "-7") +
                 b(
                   "pickDay",
@@ -634,7 +646,7 @@ function plan() {
                       d,
                     ),
                 ) +
-                "</div>"),
+                "</div>",
         ) +
         head(
           md(selected) + " · " + (xs.length ? progress(xs) + " 完成" : "计划"),
@@ -957,7 +969,10 @@ function results() {
   if (filtered) return noteSection(ns, true);
   ns.sort((a, b) => noteTime(b) - noteTime(a));
   if (folders.length) {
-    const header = head(levels[depth] || "要点", depth < 3 ? more("folderNew", "新建", "", "plus") : "");
+    const header = head(
+      levels[depth] || "要点",
+      depth < levels.length ? more("folderNew", "新建", "", "plus") : "",
+    );
     return (
       header +
       '<div class="' +
@@ -1001,7 +1016,8 @@ function results() {
     );
   }
   return (
-    (depth < 3 ? head(levels[depth], more("folderNew", "新建", "", "plus")) : "") + noteSection(ns, false)
+    (depth < levels.length ? head(levels[depth], more("folderNew", "新建", "", "plus")) : "") +
+    noteSection(ns, false)
   );
 }
 function library() {
@@ -1056,35 +1072,93 @@ function library() {
 function folderForm(target = "") {
   const edit = !!target,
     base = edit ? parentOf(target) : branch;
-  if (!edit && depthOf(base) >= 3) return;
+  if (!edit && depthOf(base) >= levels.length) return;
   const kind = levels[depthOf(base)] || "要点";
+  const fixed = target === "收集箱";
+  const siblings = children(base);
+  let position = siblings.indexOf(target);
   const hasDirect = !edit && S.notes.some((n) => n.path === base);
   modal(
-    (edit ? "重命名" : "新建") + kind,
+    (edit ? "管理" : "新建") + kind,
     '<div class="folderLocation"><i class="tile c0">' +
       I("folder") +
       "</i><span><small>所在位置</small><strong>" +
       pathText(base || "知识库") +
       "</strong></span></div>" +
-      field(kind + "名称", "title", edit ? target.split("/").pop() : "", "text", 'required maxlength="60"') +
+      (fixed
+        ? "<h3>收集箱</h3>"
+        : field(
+            kind + "名称",
+            "title",
+            edit ? target.split("/").pop() : "",
+            "text",
+            'required maxlength="100"',
+          )) +
+      (edit ? '<div id="folderOrder"></div>' : "") +
       (hasDirect ? under("创建后，原有笔记会归入「综合」，可再批量移动。") : "") +
       '<div class="foot">' +
-      (edit ? btn("folderDelete", "trash-2", "删除" + kind, target, "red soft") : "") +
+      (edit && !fixed ? btn("folderDelete", "trash-2", "删除" + kind, target, "red soft") : "") +
       '<button type="submit" class="primary">' +
-      (edit ? "保存名称" : "创建" + kind) +
+      (edit ? "保存" : "创建" + kind) +
       "</button></div>",
     (v) => {
+      if (fixed) v.title = target;
       const name = (base ? base + "/" : "") + v.title;
       if (/[\\/]/.test(v.title) || (S.folders.includes(name) && name !== target))
         return toast("名称重复或含路径分隔符");
-      if (edit) moveFolder(target, name);
-      else {
+      if (edit) {
+        const set = new Set(siblings);
+        siblings.splice(siblings.indexOf(target), 1);
+        siblings.splice(position, 0, target);
+        let index = 0;
+        S.folders = S.folders.map((p) => (set.has(p) ? siblings[index++] : p));
+        if (target !== name) moveFolder(target, name);
+      } else {
         S.folders.push(name);
         branch = name;
       }
       commit();
     },
   );
+  if (edit) {
+    const draw = () => {
+      const control = (n, text, disabled) =>
+        '<button type="button" data-a="placeFolder" data-v="' +
+        n +
+        '" ' +
+        (disabled ? "disabled" : "") +
+        ">" +
+        text +
+        "</button>";
+      const others = siblings.filter((p) => p !== target);
+      const atTop = position === 0,
+        atBottom = position === siblings.length - 1;
+      const hint = others.length
+        ? atTop
+          ? "排在最前"
+          : "排在「" + E(others[position - 1].split("/").pop()) + "」之后"
+        : "当前只有一个目录";
+      el("folderOrder").innerHTML =
+        '<div class="row"><strong>同级顺序</strong><small>第 ' +
+        (position + 1) +
+        " / " +
+        siblings.length +
+        ' 位</small></div><div class="orderButtons">' +
+        control(0, "置顶", atTop) +
+        control(position - 1, I("chevron-up", 16) + "上移", atTop) +
+        control(position + 1, I("chevron-down", 16) + "下移", atBottom) +
+        control(siblings.length - 1, "置底", atBottom) +
+        "</div><small>" +
+        hint +
+        "</small>";
+    };
+    act.placeFolder = (n) => {
+      position = +n;
+      el("editor").dataset.dirty = 1;
+      draw();
+    };
+    draw();
+  }
 }
 function moveFolder(target, dest) {
   const rep = (p) => (isIn(p, target) ? (dest ? dest + p.slice(target.length) : "收集箱") : p);
@@ -1674,7 +1748,7 @@ function me() {
         row("profile", "moon", "外观与昵称", S.theme, "", "", 2) +
         row("go", "database", "数据备份与导出", "恢复备份 · 导出 Markdown", "backup", "", "1") +
         row("recycle", "archive-restore", "笔记回收站", S.trash.length + " 篇，可恢复图片与正文") +
-        row("about", "sailboat", "关于知岸", "安卓个人版 0.8.0"),
+        row("about", "sailboat", "关于知岸", "安卓个人版 0.9.0"),
     )
   );
 }
@@ -1758,7 +1832,7 @@ Object.assign(act, {
     ),
   about: () =>
     modal(
-      "知岸 · 0.8.0",
+      "知岸 · 0.9.0",
       under("为个人备考设计的离线学习手帐。无需账号，不联网，不自动同步。") +
         under(
           "在其他应用中分享文字或图片给知岸，可自动存入收集箱，单次最多 12 张。长按手机桌面添加知岸小组件，查看目标和待办。",
@@ -1774,7 +1848,7 @@ function backup() {
     panel(
       under(S.notes.length + " 篇笔记 · " + S.tasks.length + " 项任务 · " + S.exams.length + " 个考试目标") +
         row("export", "download", "完整备份", "JSON · 含壁纸、图片、计划、记忆卡片与回收站") +
-        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.8 版备份", "", "", 1) +
+        row("import", "upload", "从备份恢复", "兼容 0.1 至 0.9 版备份", "", "", 1) +
         row("markdown", "file-text", "导出 Markdown", "全部笔记，含内嵌图片", "", "", 2),
     ) +
     under(
@@ -1926,6 +2000,7 @@ function valid(s) {
         k === "cards" &&
         (!str(o.path) ||
           !str(o.body) ||
+          !validRecall(o, date) ||
           !Number.isInteger(o.split) ||
           o.split < 0 ||
           o.split > o.images?.length)
@@ -1952,6 +2027,7 @@ function valid(s) {
       if (k === "goals" && !date(o.to)) return false;
       for (let [key, v] of Object.entries(o))
         if (
+          !(k === "cards" && key === "attempts") &&
           (key !== "images" || (k !== "notes" && k !== "trash" && k !== "cards")) &&
           !["string", "number", "boolean"].includes(typeof v)
         )

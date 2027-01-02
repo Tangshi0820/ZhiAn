@@ -1,6 +1,6 @@
 "use strict";
 icons["chevron-up"] = '<path d="m6 15 6-6 6 6"/>';
-const levels = ["知识目录", "子目录", "要点"];
+const levels = ["知识目录", "子目录", "要点", "子要点"];
 const depthOf = (path) => (path ? path.split("/").length : 0);
 const children = (path) => S.folders.filter((p) => parentOf(p) === path);
 const pathText = (path) => path.split("/").map(E).join(' <span class="separator">›</span> ');
@@ -209,7 +209,6 @@ document.addEventListener("pointerdown", (e) => {
   press = setTimeout(() => {
     if (!item.isConnected) return;
     blockedFolder = item;
-    if (item.dataset.v === "收集箱") return toast("收集箱是系统目录");
     act.folderEdit(item.dataset.v);
   }, 520);
   item.onpointermove = (ev) => {

@@ -2549,3 +2549,42 @@ body.deciding {overflow:hidden}
  #noteSection .tools svg {display:none}
  #noteSection .hd h2 {font-size:16px}
 }
+
+/* Keep every date on the same baseline, including days without tasks. */
+.monthHead {margin:0 -5px 8px;gap:0}
+.monthHead button:nth-child(2) {margin:0;font-size:15px}
+.monthHead .link {margin:0}
+.monthHead > .link {margin-left:auto}
+.monthHead .calendarSwitch {margin:0}
+.monthHead .calendarSwitch button {background:var(--dim);padding:0 9px;border-radius:11px;min-height:34px}
+.month.planGrid {grid-template-rows:24px;grid-auto-rows:48px;gap:5px 4px;font-variant-numeric:tabular-nums;margin:0 -3px 10px}
+.month.planGrid button {display:grid;grid-template-rows:20px 13px;align-content:center;justify-items:center;min-height:0;padding:0;gap:1px}
+.planGrid strong {font-size:15px;line-height:20px}
+.month.planGrid button small {line-height:13px;height:13px;margin:0}
+.month.planGrid button.chosen {background:var(--green);color:white}
+.planGrid > small {align-self:center}
+#folderOrder {margin:18px 0}
+.orderButtons,.statTabs,.recallMetrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+.orderButtons {grid-template-columns:repeat(4,1fr)}
+.orderButtons button,.statTabs button {font-size:13px;border-radius:12px;padding:0 3px;gap:2px;background:var(--dim);min-height:42px}
+.orderButtons button:disabled {opacity:.36}
+.statTabs button.picked {background:var(--green);color:white}
+.recallPanel,.recallMetrics {background:var(--pale);padding:15px;border-radius:18px;margin-bottom:14px}
+.recallPanel small,.recallMetrics small {display:block;margin-top:4px}
+.recallMetrics {text-align:center}
+.recallMetrics strong {font-size:22px;color:var(--green)}
+.recallStatus,.attemptLine,.lastAttempt,.ruleBox {border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.recallStatus {width:100%;font-size:12px;color:var(--muted);gap:6px;padding-bottom:0}
+.recallStatus span:last-of-type {margin-left:auto;color:var(--green)}
+.steps {display:flex;gap:3px}
+.steps i {width:13px;height:5px;background:var(--line);border-radius:6px}
+.steps i.filled {background:var(--green)}
+.roundQuestion {margin:22px 0}
+.roundGrade button {flex:1}
+.roundDone {text-align:center;color:var(--green);padding:18px}
+.ruleBox {font-size:14px}
+@media(max-width:365px){
+ .monthHead .icon {width:30px;min-width:30px}
+ .monthHead button:nth-child(2),.monthHead .link {font-size:13px}
+ .statTabs button,.recallPanel small {font-size:12px}
+}

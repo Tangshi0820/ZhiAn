@@ -20,7 +20,8 @@
 | `web/app.js` | 主状态、路由、表单、首页、计划、知识库、计时入账、考试、导出恢复。常用定位点有 `home`、`taskEdit`、`noteEdit`、`valid` |
 | `web/learning.js` | 学习页、计时盘、专注记录、全屏专注与背景 |
 | `web/study.js` | 批量整理、回收站、分享收件、学习时间安排、外部练习、兼容旧字段 |
-| `web/controls.js` | 三级路径、直属笔记整理、目录长按、通用选择面板 |
+| `web/controls.js` | 四级路径、直属笔记整理、目录长按、通用选择面板 |
+| `web/recall.js` | 待巩固练习、间隔与自评历史、按目录统计 |
 | `web/memory.js` | 计划月历、问答列表、排序筛选与长按标记 |
 | `web/word.js` | 正文标记、OOXML 生成、解析、导入预览和事务写入。使用随包提供的 fflate 0.8.4 UMD 版 |
 | `web/appearance.js`、`web/style.css` | 配色、渐变点位、壁纸、明暗模式、安全区和屏幕适配 |
@@ -58,19 +59,20 @@ python -m pip install playwright python-docx
 python -m playwright install chromium
 python tests/verify.py
 python build.py
-python tests/verify.py build/ZhiAn-v0.8.0-debug.apk
-python tests/word.py build/ZhiAn-v0.8.0-debug.apk
-python tests/v6.py build/ZhiAn-v0.8.0-debug.apk
-python tests/v7.py build/ZhiAn-v0.8.0-debug.apk
-python tests/v8.py build/ZhiAn-v0.8.0-debug.apk
-python tests/screens.py build/ZhiAn-v0.8.0-debug.apk build/preview.png
+python tests/verify.py build/ZhiAn-v0.9.0-debug.apk
+python tests/word.py build/ZhiAn-v0.9.0-debug.apk
+python tests/v6.py build/ZhiAn-v0.9.0-debug.apk
+python tests/v7.py build/ZhiAn-v0.9.0-debug.apk
+python tests/v8.py build/ZhiAn-v0.9.0-debug.apk
+python tests/v9.py build/ZhiAn-v0.9.0-debug.apk
+python tests/screens.py build/ZhiAn-v0.9.0-debug.apk build/preview.png
 ```
 
 测试优先查找 PATH 中的 chromium，否则使用 Playwright 的浏览器。若 Linux 缺少浏览器动态库，可按 Playwright 提示安装系统依赖。测试用本地拦截的 example.test 和合成数据。生成的图片放在 `build/screens/` 或命令指定路径。不要使用 Python 的 `-O` 选项，测试依赖 assert。
 
 ### 版本迁移与 Word 测试
 
-`tests/v6.py` 从 Git 提交 `129a47c` 读取 v0.5 页面，写入测试数据后换成新版 APK 中的 HTML。需要完整克隆历史。浅克隆先执行 `git fetch --unshallow`。测试覆盖旧笔记、三级路径、图片、主题、提醒摘要、同名段落标记和模拟 Android 文件桥。`tests/upgrade.py` 与 v3、v4、v5 只用于当时版本的界面，历史操作步骤参见旧提交。
+`tests/v6.py` 从 Git 提交 `129a47c` 读取 v0.5 页面，写入测试数据后换成新版 APK 中的 HTML。需要完整克隆历史。浅克隆先执行 `git fetch --unshallow`。测试覆盖旧笔记、四级路径、图片、主题、提醒摘要、同名段落标记和模拟 Android 文件桥。`tests/upgrade.py` 与 v3、v4、v5 只用于当时版本的界面，历史操作步骤参见旧提交。
 
 `tests/word.py` 用 python-docx 打开应用生成的真实文档，再修改标题、格式和插图并导回。测试生成的 `build/template.docx` 可作模板样本。Word 支持范围和选择导入的规则见[使用手册](USER_GUIDE.md)。
 
@@ -89,3 +91,10 @@ python tests/screens.py build/ZhiAn-v0.8.0-debug.apk build/preview.png
 ### 本次验证范围
 
 Linux、JDK 17、SDK 35、Build Tools 35.0.1 和 Chromium 已验证。系统文件选择器、真实 Android 覆盖升级、桌面 Word 另存和不同设备 WebView 的行为仍需实机检查。
+
+
+## v0.9 数据兼容
+
+继续使用 v2 存储。同级顺序以 folders 数组为准，sortedFolders 按树遍历生成 Word 顺序。cards 可选字段 attempts 按练习顺序保存本地日期和自评布尔值，streak 记录连续到期想起次数，revisit 记录下次练习日期。手动切换标记时重置进度，保留练习历史。完整 JSON 备份包含这些字段。Word 按隐藏编号更新原卡时保留本地历史，导到新设备请使用 JSON。
+
+`tests/v9.py` 验证子要点排序、笔记和问答 Word 往返、跨日巩固与撤销、自评历史持久化、备份校验和闰月日期对齐。

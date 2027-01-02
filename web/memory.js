@@ -8,9 +8,7 @@ document.addEventListener("change", (e) => {
 let fullMonth = true;
 function calendarToggle() {
   return (
-    '<div class="calendarSwitch">' +
-    b("calendarMode", fullMonth ? "切换周视图" : "切换月视图", "link") +
-    "</div>"
+    '<div class="calendarSwitch">' + b("calendarMode", fullMonth ? "周视图" : "月视图", "link") + "</div>"
   );
 }
 act.calendarMode = () => {
@@ -23,11 +21,12 @@ function planMonth() {
     begin = monday(start);
   const arrow = (n, icon, label) => iconBtn("date", icon, label, day(n, start).slice(0, 7) + "-01");
   let html =
-    '<div class="row cal">' +
+    '<div class="row cal monthHead">' +
     arrow(-1, "chevron-left", "上个月") +
     b("pickDay", month.slice(0, 4) + " 年 " + Number(month.slice(5)) + " 月 " + I("chevron-down", 15)) +
-    b("date", "今天", "link", day()) +
     arrow(32, "chevron-right", "下个月") +
+    b("date", "今天", "link", day()) +
+    calendarToggle() +
     '</div><div class="month planGrid">' +
     list([..."一二三四五六日"], (s) => "<small>" + s + "</small>");
   for (let d = begin; d <= start || d.startsWith(month); d = day(1, d)) {
@@ -40,8 +39,9 @@ function planMonth() {
       "date",
       "<strong>" +
         Number(d.slice(8)) +
-        "</strong>" +
-        (ts.length ? "<small>" + progress(ts) + "</small>" : ""),
+        "</strong><small>" +
+        (ts.length ? progress(ts).replaceAll(" ", "") : "") +
+        "</small>",
       (d === selected ? "chosen " : ts.length ? "checked " : "") + (d === day() ? "thisDay" : ""),
       d,
     );
@@ -85,6 +85,7 @@ function memory() {
     title(
       "记忆",
       '<div class="tools">' +
+        btn("recallStats", "chart-column", "统计", "", "link") +
         btn("qaMenu", "download", "Word", "", "link") +
         iconBtn("newCard", "plus", "新建卡片", "", "add") +
         "</div>",
@@ -98,6 +99,7 @@ function memory() {
     opts(["最新导入", "最早导入", "随机打乱"], memOrder) +
     "</select></div></div>" +
     (memOrder === "随机打乱" ? '<div class="shuffle">' + more("reshuffle", "重新打乱") + "</div>" : "") +
+    (missedOnly ? recallPanel(cards) : "") +
     (cards.length
       ? list(
           cards.slice(0, cardLimit),
@@ -114,7 +116,9 @@ function memory() {
             '<div class="question">' +
             rich({ body: c.title, images: c.images.slice(0, c.split) }) +
             "</div>" +
-            '<div class="answer" hidden></div></section>',
+            '<div class="answer" hidden></div>' +
+            (missedOnly ? recallStatus(c) : "") +
+            "</section>",
         ) + (cards.length > cardLimit ? b("moreCards", "再看 40 张", "wide soft") : "")
       : panel(
           no(
@@ -182,6 +186,8 @@ Object.assign(act, {
       return;
     c.mastered = remove;
     c.missed = !remove;
+    c.streak = 0;
+    c.revisit = "";
     save();
     // Marking a card should not collapse earlier answers and move the reader.
     const opened = [...document.querySelectorAll(".flash .answer:not([hidden])")].map(
